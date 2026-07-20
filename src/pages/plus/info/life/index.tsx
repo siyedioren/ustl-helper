@@ -47,8 +47,8 @@ const LIFE_DATA: LifeItem[] = [
     tags: ["夜宵", "小吃"],
     category: "美食餐饮",
     desc: "晚间开放的路边小吃摊聚集地，烧烤、炸串、饮品等种类丰富。",
-    latitude: 41.111877,
-    longitude: 123.068371,
+    latitude: 41.107820,
+    longitude: 123.064111,
   },
   {
     name: "鞍山市中心医院（铁东院区）",
