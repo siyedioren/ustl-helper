@@ -16,9 +16,11 @@ interface LifeItem {
   desc?: string;
   latitude: number;
   longitude: number;
+  phone?: string;
+  wechat?: string;
 }
 
-const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲"];
+const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲", "运动健身"];
 
 const LIFE_DATA: LifeItem[] = [
   {
@@ -56,6 +58,17 @@ const LIFE_DATA: LifeItem[] = [
     desc: "鞍山市综合性三级医院，设有急诊、内科、外科等科室。",
     latitude: 41.110289,
     longitude: 123.004922,
+  },
+  {
+    name: "塞斯健身",
+    address: "龙源公寓附近",
+    tags: ["健身", "运动"],
+    category: "运动健身",
+    desc: "健身房，支持力量训练、有氧运动等，可微信/电话咨询。",
+    latitude: 41.112756,
+    longitude: 123.069838,
+    phone: "15241296246",
+    wechat: "15241296246",
   },
 ];
 
@@ -174,6 +187,18 @@ export default function LifeIndex() {
                     <Text className="detail-label">地址：</Text>
                     <Text className="detail-value">{item.address}</Text>
                   </View>
+                  {item.phone && (
+                    <View className="detail-row" onClick={e => { e.stopPropagation(); Taro.makePhoneCall({ phoneNumber: item.phone }); }}>
+                      <Text className="detail-label">电话：</Text>
+                      <Text className="detail-phone">{item.phone}</Text>
+                    </View>
+                  )}
+                  {item.wechat && (
+                    <View className="detail-row">
+                      <Text className="detail-label">微信：</Text>
+                      <Text className="detail-value">{item.wechat}</Text>
+                    </View>
+                  )}
                   <View className="detail-row" onClick={e => handleOpenLocation(e, item)}>
                     <Text className="detail-label">导航：</Text>
                     <Text className="detail-phone">在地图中打开</Text>
