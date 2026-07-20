@@ -29,8 +29,8 @@ const LIFE_DATA: LifeItem[] = [
     tags: ["购物", "美食", "电影"],
     category: "购物休闲",
     desc: "集购物、餐饮、娱乐、休闲于一体的大型商业综合体，距离学校较近。",
-    latitude: 41.11343,
-    longitude: 123.065242,
+    latitude: 41.113289,
+    longitude: 123.065199,
   },
   {
     name: "大福鲜果",
@@ -38,8 +38,8 @@ const LIFE_DATA: LifeItem[] = [
     tags: ["水果", "零食"],
     category: "美食餐饮",
     desc: "主营新鲜水果、进口果切及休闲零食，支持校内配送。",
-    latitude: 41.111877,
-    longitude: 123.068371,
+    latitude: 41.111918,
+    longitude: 123.068436,
   },
   {
     name: "龙源北门小夜市",
@@ -65,8 +65,8 @@ const LIFE_DATA: LifeItem[] = [
     tags: ["健身", "运动"],
     category: "运动健身",
     desc: "健身房，支持力量训练、有氧运动等，可微信/电话咨询。",
-    latitude: 41.112756,
-    longitude: 123.069838,
+    latitude: 41.112749,
+    longitude: 123.069815,
     phone: "15241296246",
     wechat: "15241296246",
   },
@@ -188,15 +188,15 @@ export default function LifeIndex() {
                     <Text className="detail-value">{item.address}</Text>
                   </View>
                   {item.phone && (
-                    <View className="detail-row" onClick={e => { e.stopPropagation(); Taro.makePhoneCall({ phoneNumber: item.phone }); }}>
+                    <View className="detail-row" onClick={e => { e.stopPropagation(); Taro.setClipboardData({ data: item.phone }).then(() => Toast.info("电话已复制")); }}>
                       <Text className="detail-label">电话：</Text>
-                      <Text className="detail-phone">{item.phone}</Text>
+                      <Text className="detail-phone">{item.phone}（点击复制）</Text>
                     </View>
                   )}
                   {item.wechat && (
-                    <View className="detail-row">
+                    <View className="detail-row" onClick={e => { e.stopPropagation(); Taro.setClipboardData({ data: item.wechat }).then(() => Toast.info("微信已复制")); }}>
                       <Text className="detail-label">微信：</Text>
-                      <Text className="detail-value">{item.wechat}</Text>
+                      <Text className="detail-phone">{item.wechat}（点击复制）</Text>
                     </View>
                   )}
                   <View className="detail-row" onClick={e => handleOpenLocation(e, item)}>
