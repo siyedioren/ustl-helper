@@ -60,7 +60,7 @@ const LIFE_DATA: LifeItem[] = [
     longitude: 122.998305,
   },
   {
-    name: "塞斯健身",
+    name: "赛斯健身",
     address: "龙源公寓附近",
     tags: ["健身", "运动"],
     category: "运动健身",
