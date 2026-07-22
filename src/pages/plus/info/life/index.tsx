@@ -20,7 +20,7 @@ interface LifeItem {
   wechat?: string;
 }
 
-const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲", "运动健身"];
+const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲", "运动健身", "洗浴"];
 
 const LIFE_DATA: LifeItem[] = [
   {
@@ -65,6 +65,17 @@ const LIFE_DATA: LifeItem[] = [
     tags: ["健身", "运动"],
     category: "运动健身",
     desc: "健身房，支持力量训练、有氧运动等，店内配有风筒、沙发、空调和 WiFi 全屋覆盖，还有台球，可微信/电话咨询。",
+    latitude: 41.107113,
+    longitude: 123.063200,
+    phone: "15241296246",
+    wechat: "15241296246",
+  },
+  {
+    name: "赛斯健身（洗浴）",
+    address: "龙源公寓附近",
+    tags: ["洗浴", "健身"],
+    category: "洗浴",
+    desc: "赛斯健身会员可在店内免费洗浴，店内配有风筒、沙发、空调和 WiFi 全屋覆盖。",
     latitude: 41.107113,
     longitude: 123.063200,
     phone: "15241296246",
