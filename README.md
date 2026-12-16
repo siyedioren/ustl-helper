@@ -188,6 +188,7 @@ python3 -m py_compile server/app.py server/migrations.py server/backup.py server
 - [数据库迁移](docs/数据库迁移.md)：`PRAGMA user_version` schema 版本、幂等/回滚与上线前检查
 - [构建与依赖](docs/构建与依赖.md)：Node/Python 依赖声明、可复现安装、OOM 原因与低内存构建方案
 - [安全审查](docs/安全审查.md)：安全审查结论、本地加固、精确补丁与需主人决策项
+- [上线变更记录](docs/上线变更记录.md)：2026-12-17 线上接入的备份位置、验证输出与回滚命令
 - [新生必读文案](docs/新生必读文案.md)：业务文案
 
 > `server/deploy.sh` 默认在脚本所在目录（生产 `/opt/ustl-helper`）执行：先只读预检必需交付文件（含 `migrations.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`catalog.cjs`、`requirements.in`/`requirements.lock`、各单元）与 `venv/bin/python`、`venv/bin/uvicorn` 及系统命令，再统一设置 `root:root 644`、运行 `test_api`/`test_backup`/`test_migrations`；在解包 Nginx 可执行文件与 `/etc/ustl-tls/live/ustl.fwyl.asia/{fullchain,privkey}.pem` 都存在时会安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`，否则只安装 API 与备份单元并提示跳过。`bash server/deploy.sh --check`（或 `DEPLOY_CHECK=1`）只预检并打印计划，不修改系统；脚本仍不会创建 venv、安装依赖、复制仓库文件，也不负责解包 Nginx、证书签发和公网 443 切换。公网接入需按 [部署与HTTPS接入](docs/部署与HTTPS接入.md) 在获得授权后另行执行。

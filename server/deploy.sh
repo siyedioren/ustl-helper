@@ -59,6 +59,8 @@ REQUIRED_FILES=(
   requirements.in requirements.lock
   ustl-helper.service ustl-backup.service ustl-backup.timer
   ustl-edge.conf ustl-edge.service ustl-renew.service ustl-renew.timer
+  ustl-front.conf ustl-front.service ustl-front-cert-check.sh
+  ustl-front-cert-check.service ustl-front-cert-check.timer
 )
 
 MISSING_FILES=()
@@ -156,13 +158,14 @@ if (( CHECK_ONLY )); then
   cat <<EOF
 部署计划（--check 模式，仅预检与打印，不修改系统）：
 1. chown root:root 并对全部交付文件 chmod 644: ${REQUIRED_FILES[*]}
+   （ustl-front 系列文件仅在 EDGE=1 时安装单元，不自动启用/启动：443 SNI 切换见 docs/部署与HTTPS接入.md）
 2. 在 $ROOT_DIR 运行 $VENV_PY -m unittest test_api test_backup test_migrations
 3. 系统用户 ustl-helper 如缺失则创建；创建 /var/backups/ustl-helper（700，ustl-helper）
 4. /etc/ustl-helper.env 如缺失则以 0600 创建（WX_SECRET 空、USTL_URL、随机 PANEL_KEY）
 5. 安装 /etc/systemd/system/ustl-helper.service、ustl-backup.service、ustl-backup.timer；$EDGE_PLAN
 6. systemctl daemon-reload；enable --now ustl-helper.service；sleep 2 后 curl http://127.0.0.1:18081/health；enable --now ustl-backup.timer；start ustl-backup.service
 7. 若启用边缘：enable --now ustl-edge.service ustl-renew.timer，并检查 systemctl is-active ustl-edge
-8. 最终检查 active：ustl-helper、ustl-backup.timer、sunrun-saas、sunrun-saas-https、sunrun-saas-ssl443
+8. 最终检查 active：ustl-helper、ustl-backup.timer、sunrun-saas、sunrun-saas-https，以及 443 入口服务（ustl-front 或 sunrun-saas-ssl443 之一）
 EOF
   echo "预检完成：未修改系统（--check）。"
   exit 0
@@ -182,6 +185,7 @@ fi
 install -m644 ustl-helper.service ustl-backup.service ustl-backup.timer /etc/systemd/system/
 if test "$EDGE" = 1; then
   install -m644 ustl-edge.service ustl-renew.service ustl-renew.timer /etc/systemd/system/
+  install -m644 ustl-front.service ustl-front-cert-check.service ustl-front-cert-check.timer /etc/systemd/system/
 fi
 systemctl daemon-reload
 systemctl enable --now ustl-helper.service
@@ -193,4 +197,12 @@ if test "$EDGE" = 1; then
   systemctl enable --now ustl-edge.service ustl-renew.timer
   systemctl is-active ustl-edge
 fi
-systemctl is-active ustl-helper ustl-backup.timer sunrun-saas sunrun-saas-https sunrun-saas-ssl443
+systemctl is-active ustl-helper ustl-backup.timer sunrun-saas sunrun-saas-https
+if systemctl is-active --quiet ustl-front.service; then
+  systemctl is-active ustl-front.service
+elif systemctl is-active --quiet sunrun-saas-ssl443.service; then
+  systemctl is-active sunrun-saas-ssl443.service
+else
+  echo "错误：443 入口服务（ustl-front 或 sunrun-saas-ssl443）均未 active" >&2
+  exit 1
+fi

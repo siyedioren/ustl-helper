@@ -1,6 +1,6 @@
 # 部署与 HTTPS 接入
 
-本文覆盖「了科小站」反向代理、HTTPS、systemd 部署与验证。**公网入口尚未确认打通**，文中涉及线上现状的内容来自既有会话记录与当前仓库配置，凡未在本轮重新登录服务器核实的均标为“待线上验证”。本地配置与文档工作未修改生产；主人/大D 已授权在有明确回滚步骤的维护窗口执行 DNS、HTTPS/SNI、nginx、systemd 线上接入与服务器 venv 重建/`nginx -t`/接口验证：每一步前完整备份主站 443/8443 配置、证书与单元文件，只动 ustl 相关资源且不中断主站，变更后用 `curl` 验证主站仍 200 且新入口正常，异常立即按备份回滚；每步需回报备份位置、验证输出与回滚命令。微信公众平台配置、AppSecret 输入、真机扫码/验收等由管理员本人操作。管理入口按主人决策继续公网可达，但必须始终要求管理员鉴权（未登录 403）、保留限流、不做 IP 白名单。
+本文覆盖「了科小站」反向代理、HTTPS、systemd 部署与验证。**2026-12-17 已在授权维护窗口完成线上接入**：DNS A 记录、443 SNI 前端代理（`ustl-front`）、nginx 配置校验与重启、服务器 venv 按 lock 重建均已执行并验证，主站 `fwyl.asia`/`www.fwyl.asia` 仍返回 200；每一步的备份位置、验证输出与回滚命令见 [上线变更记录](上线变更记录.md)。文中涉及首次接入前的背景仍保留作说明；微信公众平台配置、AppSecret 输入、真机扫码/验收等由管理员本人操作。管理入口按主人决策继续公网可达，但必须始终要求管理员鉴权（未登录 403）、保留限流、不做 IP 白名单。
 
 ## 1. 当前拓扑（设计与已知背景）
 
@@ -200,7 +200,7 @@ curl -sS -o /dev/null -w 'wronghost=%{http_code}\n' -k -H 'Host: wrong.example' 
 
 ### 5.3 上线部署 / 更新（需 root，需主人或 lead 批准）
 
-1. 将 `server/` 下文件同步到 ECS `/opt/ustl-helper/`（至少包含 `deploy.sh` 预检清单中的 21 个文件，含 `migrations.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`requirements.in/lock` 等；不包含真实密钥，`/etc/ustl-helper.env` 单独保留）。
+1. 将 `server/` 下文件同步到 ECS `/opt/ustl-helper/`（至少包含 `deploy.sh` 预检清单中的 26 个文件，含 `migrations.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`requirements.in/lock`、`ustl-front.*` 等；不包含真实密钥，`/etc/ustl-helper.env` 单独保留）。
 2. 确认解包 Nginx 位于 `/opt/ustl-helper/edge/nginx/usr/sbin/nginx`，证书文件存在；否则 `deploy.sh` 会跳过 edge 相关单元并提示。
 3. 备份当前 `/opt/ustl-helper/ustl-edge.conf` 和 `/etc/systemd/system/ustl-*.service`、`ustl-*.timer`。
 4. 执行部署脚本（首次安装/同步；先预检再部署，会跑单元测试、安装单元、启动/重启服务、校验健康与旧服务状态）：
@@ -210,7 +210,7 @@ curl -sS -o /dev/null -w 'wronghost=%{http_code}\n' -k -H 'Host: wrong.example' 
    bash deploy.sh --check   # 只读预检必需交付文件、venv、系统命令并打印计划，不修改系统
    sudo bash deploy.sh      # 需 root；预检通过后统一设置权限、运行 test_api/test_backup/test_migrations、安装单元
    ```
-   `deploy.sh` 统一对 21 个必需交付文件设置 `root:root 644`，并运行 `test_api`、`test_backup`、`test_migrations`；在解包 Nginx 与证书存在时安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`；否则只装主后端与备份并提示跳过。脚本不会创建 venv、安装依赖、从仓库复制文件或安装解包 Nginx/证书。脚本末尾会检查 `ustl-helper`、`ustl-backup.timer`、`sunrun-saas`、`sunrun-saas-https`、`sunrun-saas-ssl443` 仍为 active。
+   `deploy.sh` 统一对 26 个必需交付文件设置 `root:root 644`，并运行 `test_api`、`test_backup`、`test_migrations`；在解包 Nginx 与证书存在时安装 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer` 并启用 edge/renew，同时安装 `ustl-front.service`、`ustl-front-cert-check.service/.timer`（**不自动启用/启动 ustl-front**，443 SNI 切换需按 [上线变更记录](上线变更记录.md) 手动执行）；否则只装主后端与备份并提示跳过。脚本不会创建 venv、安装依赖、从仓库复制文件或安装解包 Nginx/证书。脚本末尾会检查 `ustl-helper`、`ustl-backup.timer`、`sunrun-saas`、`sunrun-saas-https`、`sunrun-saas-ssl443` 仍为 active（接管 443 后脚本会检查 `ustl-front` 或 `sunrun-saas-ssl443` 至少一个 active）。
 5. 仅更新 Edge 配置时：
    ```bash
    # 先做 5.2 的临时 nginx -t
@@ -265,7 +265,8 @@ systemctl restart ustl-edge && systemctl is-active ustl-edge
 
 - `server/ustl-edge.conf`：新增 `Strict-Transport-Security: max-age=31536000`、`Content-Security-Policy`、`Permissions-Policy` 安全头，并限制方法为 `GET`/`HEAD`/`POST`（其他方法 405）；路由白名单、限流、请求体限制与 `/manage`、管理接口匹配关系已核对。
 - `server/manage.html`：增加 `referrer` 与 CSP meta 标签（不改既有页面逻辑）。
-- `server/deploy.sh`：增加 `--check`/`DEPLOY_CHECK=1` 预检（21 个必需交付文件、venv 可执行文件、系统命令与 root 校验，只读打印计划）；统一对全部交付文件（含 `migrations.py`、`ustl-edge.conf`、`configure-wechat.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、系统单元/定时器与 requirements 文件）设置 `root:root 644`；测试步骤运行 `test_api`、`test_backup`、`test_migrations`；在解包 Nginx 与证书存在时安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`，缺失时跳过并提示。
+- `server/deploy.sh`：增加 `--check`/`DEPLOY_CHECK=1` 预检（26 个必需交付文件、venv 可执行文件、系统命令与 root 校验，只读打印计划）；统一对全部交付文件（含 `migrations.py`、`ustl-edge.conf`、`configure-wechat.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`ustl-front.*`、系统单元/定时器与 requirements 文件）设置 `root:root 644`；测试步骤运行 `test_api`、`test_backup`、`test_migrations`；在解包 Nginx 与证书存在时安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`，并安装（不启动）`ustl-front.service`、`ustl-front-cert-check.service/.timer`。
+- `server/ustl-front.conf` / `ustl-front.service` / `ustl-front-cert-check.*`：新增 443 SNI 前端代理（主站 → 127.0.0.1:8443，ustl → 127.0.0.1:18443，设置 X-Forwarded-For），按证书哈希变化每日检查并重启 front；2026-12-17 已上线验证，详见 [上线变更记录](上线变更记录.md)。
 - `server/configure-wechat.py`：重启 `ustl-helper` 后检查 `systemctl is-active --quiet ustl-helper`，服务未起来则回滚环境文件并再次重启。
 - 数据库迁移：新增 `server/migrations.py` 与 `PRAGMA user_version` 版本机制（当前版本 1，基线 8 表，可重复运行、失败回滚），见 [数据库迁移](数据库迁移.md)。
 - 本文件：补齐路由表、阻塞项、环境变量、部署验证与回滚说明；安全加固详情见 [安全审查](安全审查.md)。
