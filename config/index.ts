@@ -6,6 +6,8 @@ import prodConfig from "./prod";
 
 // https://taro-docs.jd.com/docs/next/config#defineconfig-辅助函数
 export default defineConfig(async merge => {
+  // 允许构建命令直接覆盖 TARO_APP_API_BASE（优先级高于 .env.<mode> 文件）
+  const envApiBase = process.env.TARO_APP_API_BASE?.trim();
   const baseConfig: UserConfigExport = {
     projectName: "USTL-Helper",
     date: "2023-11-17",
@@ -21,6 +23,7 @@ export default defineConfig(async merge => {
     plugins: [],
     defineConstants: {
       "process.env.NOW": JSON.stringify(Date.now()),
+      ...(envApiBase ? { "process.env.TARO_APP_API_BASE": JSON.stringify(envApiBase) } : {}),
     },
     copy: {
       patterns: [

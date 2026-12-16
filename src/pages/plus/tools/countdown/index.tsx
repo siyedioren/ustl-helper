@@ -74,6 +74,12 @@ export default function CountdownPage() {
         </View>
       )}
 
+      {!loading && !error && exams.length === 0 && (
+        <View className="countdown-error countdown-empty">
+          <Text>暂无考试数据</Text>
+        </View>
+      )}
+
       <View className="exam-list">
         {exams.map((exam) => {
           const date = getExamDate(exam.month, exam.day)

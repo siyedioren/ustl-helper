@@ -15,8 +15,11 @@ def write(content):
         f.write(content)
     os.replace(f.name,path)
 write(re.sub(r"(?m)^WX_SECRET=.*$","WX_SECRET="+value,text))
-if subprocess.call(["systemctl","restart","ustl-helper"]):
+def restart():
+    subprocess.run(["systemctl","restart","ustl-helper"],check=False)
+    return subprocess.call(["systemctl","is-active","--quiet","ustl-helper"])==0
+if not restart():
     write(text)
-    subprocess.run(["systemctl","restart","ustl-helper"])
+    restart()
     raise SystemExit("启动失败，已回滚")
 print("已保存，请使用小程序验证真实登录")

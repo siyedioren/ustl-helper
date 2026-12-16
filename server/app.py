@@ -46,6 +46,7 @@ def init():
         CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, uid TEXT, stamp INTEGER, status TEXT, caption TEXT, author TEXT, featured INTEGER DEFAULT 0, image BLOB);
         CREATE TABLE IF NOT EXISTS visits(day TEXT, uid TEXT, page TEXT, hits INTEGER, PRIMARY KEY(day,uid,page));
         CREATE TABLE IF NOT EXISTS managers(uid TEXT PRIMARY KEY);
+        CREATE TABLE IF NOT EXISTS exams(name TEXT PRIMARY KEY, month INTEGER NOT NULL, day INTEGER NOT NULL, sort INTEGER NOT NULL DEFAULT 0);
         """)
 init()
 
@@ -109,8 +110,12 @@ def validate(kind,v):
         return dict(phone=phone)
     if kind=="site":
         url=field(v,"url",300)
-        u=urlparse(url)
-        require(u.scheme in ("http","https") and u.hostname and not u.username)
+        try:
+            u=urlparse(url)
+            host=u.hostname
+        except ValueError:
+            raise HTTPException(400,"网址格式错误") from None
+        require(u.scheme in ("http","https") and host and not u.username and not u.password)
         return dict(url=url)
     if kind in ("map","life"):
         label="name" if kind=="map" else "address"
@@ -294,8 +299,11 @@ def api(name:str,body:dict,request:Request):
         if name=="homeAggregate":
             images=photos(db,{"action":"listApproved","limit":5},uid,admin)["data"]
             return ok(dict(swiper=[p for p in images if p["featured"]],post=next(iter(posts(db,{})),None)))
-        if name=="getExams": return ok([])
-        if name=="resolveFiles": return ok(["" for _ in body.get("list",[])])
+        if name=="getExams": return ok([dict(r) for r in db.execute("SELECT name,month,day FROM exams ORDER BY sort,name")])
+        if name=="resolveFiles":
+            items=body.get("list",[])
+            require(isinstance(items,list) and all(isinstance(x,str) for x in items))
+            return ok(["" for _ in items])
         require(admin,"仅限管理员",403)
         if name=="postManage": return edit_post(db,body)
         if name=="managers":
