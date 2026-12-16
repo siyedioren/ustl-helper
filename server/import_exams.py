@@ -155,8 +155,13 @@ def main(argv=None):
     parser.add_argument("--allow-var", action="store_true", help="允许写入 /var 下的路径（仅限明确授权时）")
     args = parser.parse_args(argv)
 
+    source = Path(args.source)
     try:
-        exams = load_exams(Path(args.source))
+        if not source.is_file() and args.source == str(DEFAULT_SOURCE):
+            raise ValueError(
+                f"默认数据源不存在: {source}（若为扁平部署目录，请用 --source 指定 dataInit/index.js 或 JSON 文件）"
+            )
+        exams = load_exams(source)
         db_path = check_target(Path(args.db), args.allow_var)
     except ValueError as exc:
         parser.error(str(exc))
@@ -164,13 +169,16 @@ def main(argv=None):
     if args.dry_run:
         existing = {}
         if db_path.exists():
-            con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
             try:
-                existing = read_existing(con)
+                con = sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True)
+                try:
+                    existing = read_existing(con)
+                finally:
+                    con.close()
             except ValueError as exc:
                 parser.error(str(exc))
-            finally:
-                con.close()
+            except sqlite3.Error as exc:
+                parser.error(f"无法读取已有数据库 {db_path}: {exc}")
         inserted = updated = unchanged = kept = 0
         for exam in exams:
             current = existing.get(exam["name"])
@@ -188,12 +196,18 @@ def main(argv=None):
         )
         return 0
 
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    con = sqlite3.connect(db_path)
+    try:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        con = sqlite3.connect(db_path)
+    except (OSError, sqlite3.Error) as exc:
+        parser.error(f"无法打开数据库 {db_path}: {exc}")
     try:
         with con:
             con.executescript(SCHEMA)
-            existing = read_existing(con)
+            try:
+                existing = read_existing(con)
+            except ValueError as exc:
+                parser.error(str(exc))
             inserted = updated = unchanged = kept = 0
             for exam in exams:
                 current = existing.get(exam["name"])
@@ -213,6 +227,8 @@ def main(argv=None):
                     updated += 1
                 else:
                     kept += 1
+    except sqlite3.Error as exc:
+        parser.error(f"写入数据库失败 {db_path}: {exc}")
     finally:
         con.close()
 

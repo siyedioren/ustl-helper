@@ -155,24 +155,25 @@ npx jest --runInBand
 cd server
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.lock
-.venv/bin/python -m unittest test_api -v
+.venv/bin/python -m unittest test_api test_backup test_migrations test_import_exams test_catalog -v
 
-# 备份/恢复演练测试仅用标准库，不需要 fastapi：
-python3 -m unittest -v test_backup
+# 仅标准库测试（不依赖 fastapi）：
+python3 -m unittest -v test_backup test_migrations test_import_exams test_catalog
 ```
 
 > 依赖文件与版本：当前 `server/requirements.lock` 与本地被忽略的 `server/.venv` 已安装版本仍不一致（本地 `.venv` 可能按未锁定的 `requirements.in` 安装）；上线前须按最终锁文件重建并对齐，不要混用。
 >
-> 本地复跑结果（合并后当前工作区）：`npx tsc --noEmit` 通过；`npx jest --runInBand` 5 个测试套件 36 项通过；`python3 -m unittest -v test_backup` 21 项通过；`server/test_api.py` 31 项全部通过，详见 [上线检查清单](docs/上线检查清单.md)。
+> 本地复跑结果（第二轮整合后工作区）：`npx tsc --noEmit` 通过；`npx jest --runInBand` 5 个测试套件 36 项通过；`server/.venv` 下 `python -m unittest test_api test_backup test_migrations test_import_exams test_catalog` 86 项全部通过（`test_api` 31、`test_backup` 21、`test_migrations` 13、`test_import_exams` 12、`test_catalog` 9）；系统 `python3` 四项标准库测试 55 项通过；按 `requirements.lock` 新建 venv 后 `test_api` 31 项通过。完整 `taro build` 本地未完成（主机可用内存不足被 OOM Kill，见 [构建与依赖](docs/构建与依赖.md)），线上与真机项未验证，详见 [上线检查清单](docs/上线检查清单.md)。
 >
-> 另：`bash -n server/deploy.sh`、`python3 -m py_compile` 通过；`python3 server/import_exams.py --db /tmp/ustl-import-dryrun.db --dry-run` 输出 `source=4 inserted=4 ...`；`systemd-analyze verify` 在开发机仅提示 `/opt/...` 可执行文件不存在（属预期路径警告）。
+> 另：`bash -n server/deploy.sh`、`USTL_HELPER_VENV="$PWD/server/.venv" bash server/deploy.sh --check`（预检通过、未修改系统）、`python3 -m py_compile` 通过；`python3 server/import_exams.py --db /tmp/ustl-import-dryrun.db --dry-run` 输出 `source=4 inserted=4 ...`；`systemd-analyze verify` 在开发机仅提示 `/opt/...` 可执行文件不存在（属预期路径警告）。
 
 配置与脚本检查（在仓库根目录）：
 
 ```bash
 node server/catalog.cjs          # 重新导出 server/catalog.json（需 esbuild；运行后检查 git diff）
 bash -n server/deploy.sh         # 部署脚本语法检查
-python3 -m py_compile server/app.py server/backup.py server/restore_drill.py server/import_exams.py server/configure-wechat.py
+USTL_HELPER_VENV="$PWD/server/.venv" bash server/deploy.sh --check   # 只读部署预检，不修改系统
+python3 -m py_compile server/app.py server/migrations.py server/backup.py server/restore_drill.py server/import_exams.py server/configure-wechat.py
 ```
 
 完整的部署前检查、备份/恢复演练与回滚步骤见 [自建后端](docs/自建后端.md)。
@@ -184,9 +185,12 @@ python3 -m py_compile server/app.py server/backup.py server/restore_drill.py ser
 - [上线检查清单](docs/上线检查清单.md)：上线阻塞项、凭据/权限、验证方法、回滚与当前状态
 - [部署与HTTPS接入](docs/部署与HTTPS接入.md)：服务器部署、HTTPS 入口、443 复用方案与阻塞项
 - [备份与恢复](docs/备份与恢复.md)：备份策略、完整性校验、恢复演练与异地备份建议
+- [数据库迁移](docs/数据库迁移.md)：`PRAGMA user_version` schema 版本、幂等/回滚与上线前检查
+- [构建与依赖](docs/构建与依赖.md)：Node/Python 依赖声明、可复现安装、OOM 原因与低内存构建方案
+- [安全审查](docs/安全审查.md)：安全审查结论、本地加固、精确补丁与需主人决策项
 - [新生必读文案](docs/新生必读文案.md)：业务文案
 
-> `server/deploy.sh` 在解包 Nginx 可执行文件与 `/etc/ustl-tls/live/ustl.fwyl.asia/{fullchain,privkey}.pem` 都存在时会安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`，否则只安装 API 与备份单元并提示跳过；它仍不会创建 venv、复制仓库文件、为 `restore_drill.py`/`import_exams.py`/`test_backup.py` 设置权限，也不负责公网 443 切换。公网接入需按 [部署与HTTPS接入](docs/部署与HTTPS接入.md) 在获得授权后另行执行。
+> `server/deploy.sh` 默认在脚本所在目录（生产 `/opt/ustl-helper`）执行：先只读预检必需交付文件（含 `migrations.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`catalog.cjs`、`requirements.in`/`requirements.lock`、各单元）与 `venv/bin/python`、`venv/bin/uvicorn` 及系统命令，再统一设置 `root:root 644`、运行 `test_api`/`test_backup`/`test_migrations`；在解包 Nginx 可执行文件与 `/etc/ustl-tls/live/ustl.fwyl.asia/{fullchain,privkey}.pem` 都存在时会安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`，否则只安装 API 与备份单元并提示跳过。`bash server/deploy.sh --check`（或 `DEPLOY_CHECK=1`）只预检并打印计划，不修改系统；脚本仍不会创建 venv、安装依赖、复制仓库文件，也不负责解包 Nginx、证书签发和公网 443 切换。公网接入需按 [部署与HTTPS接入](docs/部署与HTTPS接入.md) 在获得授权后另行执行。
 
 ## 管理入口
 

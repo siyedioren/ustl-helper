@@ -14,10 +14,17 @@ from urllib.parse import urlencode, urlparse
 from urllib.request import urlopen
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse, Response
 from PIL import Image, ImageOps
 
+from migrations import migrate
+
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    return JSONResponse({"detail":"请检查填写内容"}, status_code=422)
 root = Path(os.getenv("USTL_DATA", "/var/lib/ustl-helper"))
 base = os.getenv("USTL_URL", "https://ustl.fwyl.asia").rstrip("/")
 admins = set(os.getenv("USTL_ADMINS", "").split(",")) - {""}
@@ -37,17 +44,11 @@ def database():
 
 def init():
     root.mkdir(parents=True, exist_ok=True)
-    with database() as db:
-        db.executescript("""
-        CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid TEXT, expiry INTEGER);
-        CREATE TABLE IF NOT EXISTS records(kind TEXT, name TEXT, body TEXT, PRIMARY KEY(kind,name));
-        CREATE TABLE IF NOT EXISTS reports(id TEXT PRIMARY KEY, uid TEXT, created INTEGER, body TEXT, pending INTEGER DEFAULT 1);
-        CREATE TABLE IF NOT EXISTS posts(id TEXT PRIMARY KEY, pinned INTEGER, stamp INTEGER, body TEXT);
-        CREATE TABLE IF NOT EXISTS photos(id TEXT PRIMARY KEY, uid TEXT, stamp INTEGER, status TEXT, caption TEXT, author TEXT, featured INTEGER DEFAULT 0, image BLOB);
-        CREATE TABLE IF NOT EXISTS visits(day TEXT, uid TEXT, page TEXT, hits INTEGER, PRIMARY KEY(day,uid,page));
-        CREATE TABLE IF NOT EXISTS managers(uid TEXT PRIMARY KEY);
-        CREATE TABLE IF NOT EXISTS exams(name TEXT PRIMARY KEY, month INTEGER NOT NULL, day INTEGER NOT NULL, sort INTEGER NOT NULL DEFAULT 0);
-        """)
+    db = sqlite3.connect(root / "campus.db", timeout=8)
+    try:
+        migrate(db)
+    finally:
+        db.close()
 init()
 
 def today():
@@ -170,7 +171,7 @@ def posts(db,d):
     category=field(d,"category",30,True)
     rows=db.execute("SELECT id,body FROM posts ORDER BY pinned DESC,stamp DESC")
     data=[dict(json.loads(r[1]),_id=r[0]) for r in rows]
-    return [p for p in data if category in ("","全部",p["category"])][:50]
+    return [p for p in data if category in ("","全部",p.get("category"))][:50]
 
 def edit_post(db,d):
     action=d.get("action")
@@ -221,6 +222,8 @@ def upload(request:Request,file:UploadFile,avatar:bool=False):
         except Exception:
             raise HTTPException(400,"无法处理图片")
         key=secrets.token_hex(24)
+        db.execute("BEGIN IMMEDIATE")
+        require(db.execute("SELECT count(*) FROM photos WHERE uid=? AND stamp>?",(uid,time.time()-86400)).fetchone()[0]<10,"今日上传已达上限",429)
         db.execute("DELETE FROM photos WHERE status='draft' AND stamp<?",(time.time()-86400,))
         db.execute("INSERT INTO photos VALUES(?,?,?,?,?,?,0,?)",(key,uid,time.time(),"avatar" if avatar else "draft","","",out.getvalue()))
         return ok(fileID=base+"/media/"+key)
@@ -230,7 +233,7 @@ def media(key:str,request:Request):
     with database() as db:
         uid,admin=identity(db,request)
         row=db.execute("SELECT * FROM photos WHERE id=?",(key,)).fetchone()
-        require(row and (row["status"] in ("approved","avatar") or admin or uid==row["uid"]),"图片不存在",404)
+        require(row and (row["status"] in ("approved","avatar") or admin or (uid and uid==row["uid"])),"图片不存在",404)
         return Response(row["image"],media_type="image/jpeg",headers={"Cache-Control":"private, no-store"})
 
 def photos(db,d,uid,admin):

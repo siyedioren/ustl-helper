@@ -42,13 +42,13 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
 | `/api/managers` | POST | 正则白名单 | **仅 `PANEL_KEY`（console）**；普通微信管理员也会 403 | 增/删/查管理员 OpenID（格式 `[a-zA-Z0-9_-]{20,64}`） |
 | `/api/{其他}` | POST | 不匹配，Edge 返回 404 | — | 未暴露；直连 18081 时非管理员会先得到 403、管理员得到 404，因此不要开放 18081 |
 | `/media/{key}` | GET | 正则 `media/[a-f0-9]{48}` | 公开可看 `approved`/`avatar`；`draft`/`pending` 仅本人或管理员 | `key` 必须为 48 位小写十六进制（`secrets.token_hex(24)`）；响应 `Cache-Control: private, no-store`；不匹配格式的 key 由 Edge 直接 404 |
-| `/manage` | GET | `location = /manage` | 页面本身公开，进入后需输入 `PANEL_KEY` | 返回 `manage.html`，带 `Cache-Control: no-store`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` |
+| `/manage` | GET | `location = /manage` | 页面本身公开，进入后需输入 `PANEL_KEY` | 返回 `manage.html`，带 `Cache-Control: no-store`、`X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`；页面自带 CSP/referrer meta，Edge 另加 CSP/Permissions-Policy |
 
 补充说明：
 
 - 管理员身份来源：`PANEL_KEY`（返回 `uid="console"`，拥有全部管理员权限）或 `USTL_ADMINS` / `managers` 表中的微信 OpenID（不是 console，不能调用 `/api/managers`）。`manage.html` 登录时先调用 `POST /api/managers` 验证 `PANEL_KEY`。
 - Edge 正则为：`^/(health|api/(campus|checkAdmin|userStats|newsFetch|photoManage|homeAggregate|getExams|weather|resolveFiles|postManage|admin/catalog|managers)|media/[a-f0-9]{48})$`，覆盖当前 `app.py` 全部合法路径；静态核对结果：11 个 `/api/{name}` 分支全部匹配，`/api/unknown`、`/docs` 被拒绝。
-- Edge 对所有放行路径不限制 HTTP 方法，方法错误由 FastAPI 返回 405（例如 `GET /api/campus`）；`/`、`/favicon.ico`、未知路径由 Edge 404。
+- Edge 仅允许 `GET`、`HEAD`、`POST` 三种方法，其他方法（如 `PUT`/`DELETE`）由 Edge 直接返回 405；放行路径内的其他方法错误仍由 FastAPI 返回 405（例如 `GET /api/campus`）；`/`、`/favicon.ico`、未知路径由 Edge 404。
 - Host 校验：`if ($host != ustl.fwyl.asia) { return 404; }`。任何前置代理转发到 18443 时必须把 `Host` 设为 `ustl.fwyl.asia`，否则会 404；直接用 `--resolve` 测试时同理。
 
 ### 请求体、限流与安全头
@@ -58,7 +58,7 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
 | 请求体上限 | 全局 `client_max_body_size 64k`；`/api/upload` 为 `6m` | 公告正文 6000 字符经 UTF-8 + JSON 转义后仍小于 64k；后端上传上限为 5MB，6m 留出 multipart 余量。若放宽公告长度需同步调整 64k |
 | 限流 | `campus`：`15r/s`，`burst 40 nodelay`；`signin`：`2r/s`，`burst 6 nodelay`；超限 429 | Nginx 继承规则：`/api/login` 自己声明了 `limit_req`，因此**只**使用 `signin`；其余所有位置继承 server 级 `campus`。按 `$binary_remote_addr` 计数 |
 | TLS | `TLSv1.2 TLSv1.3`；`server_tokens off` | 证书由 systemd `LoadCredential` 注入，不放进 `/opt` |
-| 安全头 | Nginx：`X-Content-Type-Options: nosniff`、`Strict-Transport-Security: max-age=31536000`（本次新增）；`/manage` 另有 app 返回的 `X-Frame-Options: DENY`、`Referrer-Policy: no-referrer` | 未加 `includeSubDomains`，避免影响主站其他子域 |
+| 安全头 | Nginx：`X-Content-Type-Options: nosniff`、`Strict-Transport-Security: max-age=31536000`、`Content-Security-Policy`（`default-src 'self'`、inline script/style、`img-src 'self' blob:`、`frame-ancestors 'none'` 等）、`Permissions-Policy`；`/manage` 另有 app 返回的 `X-Frame-Options: DENY`、`Referrer-Policy: no-referrer`，`manage.html` 自带 CSP/referrer meta | HSTS 未加 `includeSubDomains`，避免影响主站其他子域。CSP 保留 `'unsafe-inline'`（页面为内联脚本/样式）；若调整页面脚本需同步核对 CSP |
 | 日志与密钥 | Edge `access_log off`，`error_log stderr warn`；后端 `--no-access-log` | 不会记录 `Authorization` 与 `PANEL_KEY`。不要在没有脱敏配置的情况下开启访问日志 |
 | 代理头 | 后端 `--no-proxy-headers`；Edge 未显式设置 `X-Forwarded-*` | 应用不使用客户端 IP/协议，绝对地址来自 `USTL_URL`。保持关闭可避免伪造；若以后需要真实客户端 IP 做限流，见第 3 节阻塞项 |
 
@@ -196,20 +196,21 @@ curl -sS -o /dev/null -w 'wronghost=%{http_code}\n' -k -H 'Host: wrong.example' 
   https://127.0.0.1:18443/health
 ```
 
-预期：`/health` 为 200 且 `status=ok`；`/manage` 为 200（含安全响应头）；`campus(list)` 为 200；`managers` 与 `catalog` 无认证均为 403；`unknown` 与 `docs` 为 404；`wronghost` 为 404。另可验证：`GET /api/campus` 应 405；超大请求体在非 upload 路径应 413，`/api/upload` 上限 6m。`/manage` 页面的 `X-Frame-Options`、`Referrer-Policy` 由后端返回，HSTS 与 nosniff 由 Edge 返回。
+预期：`/health` 为 200 且 `status=ok`；`/manage` 为 200（含安全响应头）；`campus(list)` 为 200；`managers` 与 `catalog` 无认证均为 403；`unknown` 与 `docs` 为 404；`wronghost` 为 404。另可验证：`GET /api/campus` 应 405，`PUT`/`DELETE` 请求在 Edge 即返回 405；超大请求体在非 upload 路径应 413，`/api/upload` 上限 6m。`/manage` 页面的 `X-Frame-Options`、`Referrer-Policy` 由后端返回，HSTS、nosniff、CSP 与 Permissions-Policy 由 Edge 返回。
 
 ### 5.3 上线部署 / 更新（需 root，需主人或 lead 批准）
 
-1. 将 `server/` 下文件同步到 ECS `/opt/ustl-helper/`（不包含真实密钥；`/etc/ustl-helper.env` 单独保留）。
+1. 将 `server/` 下文件同步到 ECS `/opt/ustl-helper/`（至少包含 `deploy.sh` 预检清单中的 21 个文件，含 `migrations.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`requirements.in/lock` 等；不包含真实密钥，`/etc/ustl-helper.env` 单独保留）。
 2. 确认解包 Nginx 位于 `/opt/ustl-helper/edge/nginx/usr/sbin/nginx`，证书文件存在；否则 `deploy.sh` 会跳过 edge 相关单元并提示。
 3. 备份当前 `/opt/ustl-helper/ustl-edge.conf` 和 `/etc/systemd/system/ustl-*.service`、`ustl-*.timer`。
-4. 执行部署脚本（首次安装/同步；会跑单元测试、安装单元、启动/重启服务、校验健康与旧服务状态）：
+4. 执行部署脚本（首次安装/同步；先预检再部署，会跑单元测试、安装单元、启动/重启服务、校验健康与旧服务状态）：
    ```bash
    cd /opt/ustl-helper
    bash -n deploy.sh
-   bash deploy.sh
+   bash deploy.sh --check   # 只读预检必需交付文件、venv、系统命令并打印计划，不修改系统
+   sudo bash deploy.sh      # 需 root；预检通过后统一设置权限、运行 test_api/test_backup/test_migrations、安装单元
    ```
-   `deploy.sh` 在检测到解包 Nginx 与证书时安装并启用 `ustl-edge.service`、`ustl-renew.timer`；否则只装主后端与备份。脚本末尾会检查 `ustl-helper`、`ustl-backup.timer`、`sunrun-saas`、`sunrun-saas-https`、`sunrun-saas-ssl443` 仍为 active。
+   `deploy.sh` 统一对 21 个必需交付文件设置 `root:root 644`，并运行 `test_api`、`test_backup`、`test_migrations`；在解包 Nginx 与证书存在时安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`；否则只装主后端与备份并提示跳过。脚本不会创建 venv、安装依赖、从仓库复制文件或安装解包 Nginx/证书。脚本末尾会检查 `ustl-helper`、`ustl-backup.timer`、`sunrun-saas`、`sunrun-saas-https`、`sunrun-saas-ssl443` 仍为 active。
 5. 仅更新 Edge 配置时：
    ```bash
    # 先做 5.2 的临时 nginx -t
@@ -262,7 +263,9 @@ systemctl restart ustl-edge && systemctl is-active ustl-edge
 
 ## 7. 本轮已做的本地修改
 
-- `server/ustl-edge.conf`：补充 HSTS 响应头；确认全部路由白名单、限流、请求体限制与 `/manage`、管理接口匹配关系。
-- `server/deploy.sh`：为 `ustl-edge.conf`、`configure-wechat.py` 设置 root 属主与 644 权限；在解包 Nginx 与证书存在时安装并启用 `ustl-edge.service`、`ustl-renew.timer`，缺失时跳过并提示；安装前增加 `ustl-renew.timer` 的属主处理。
+- `server/ustl-edge.conf`：新增 `Strict-Transport-Security: max-age=31536000`、`Content-Security-Policy`、`Permissions-Policy` 安全头，并限制方法为 `GET`/`HEAD`/`POST`（其他方法 405）；路由白名单、限流、请求体限制与 `/manage`、管理接口匹配关系已核对。
+- `server/manage.html`：增加 `referrer` 与 CSP meta 标签（不改既有页面逻辑）。
+- `server/deploy.sh`：增加 `--check`/`DEPLOY_CHECK=1` 预检（21 个必需交付文件、venv 可执行文件、系统命令与 root 校验，只读打印计划）；统一对全部交付文件（含 `migrations.py`、`ustl-edge.conf`、`configure-wechat.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、系统单元/定时器与 requirements 文件）设置 `root:root 644`；测试步骤运行 `test_api`、`test_backup`、`test_migrations`；在解包 Nginx 与证书存在时安装并启用 `ustl-edge.service`、`ustl-renew.service`、`ustl-renew.timer`，缺失时跳过并提示。
 - `server/configure-wechat.py`：重启 `ustl-helper` 后检查 `systemctl is-active --quiet ustl-helper`，服务未起来则回滚环境文件并再次重启。
-- 本文件：补齐路由表、阻塞项、环境变量、部署验证与回滚说明。
+- 数据库迁移：新增 `server/migrations.py` 与 `PRAGMA user_version` 版本机制（当前版本 1，基线 8 表，可重复运行、失败回滚），见 [数据库迁移](数据库迁移.md)。
+- 本文件：补齐路由表、阻塞项、环境变量、部署验证与回滚说明；安全加固详情见 [安全审查](安全审查.md)。
