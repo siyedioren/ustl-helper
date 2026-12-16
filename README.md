@@ -112,7 +112,7 @@ npm install
 
 ### 3. 配置
 
-1. **小程序 AppID**：`project.config.json` 的 `appid`、`.env.*` 中的 `TARO_APP_ID` 与 `server/app.py` 中登录使用的 appid 必须指向同一个小程序。**当前仓库中 `project.config.json` / `server/app.py` 使用 `wxe9892702f2a9a5a8`，而 `.env.dev` / `.env.prod` / `.env.test` 的 `TARO_APP_ID` 为 `wx387c0e87230e4cc9`，存在不一致；上线前必须由项目负责人确认实际小程序 AppID 并统一**（见 [上线检查清单](docs/上线检查清单.md)）。
+1. **小程序 AppID**：`project.config.json`、`server/app.py`、`.env`、`.env.example` 与 tracked 的 `.env.dev` / `.env.prod` / `.env.test` 中的 `TARO_APP_ID` 已统一为 `wxe9892702f2a9a5a8`（主人已确认）；上线前仍应在重新构建后的 `dist/project.config.json` 与真机登录中核对一致（见 [上线检查清单](docs/上线检查清单.md)）。
 2. **自建 API 地址 `TARO_APP_API_BASE`**：通过 Taro 环境文件或构建命令环境变量配置，最终由 `src/utils/backend.ts` 的 `resolveApiBase`/`ensureApiBase` 读取并校验，`config/index.ts` 会优先注入构建命令中的 `TARO_APP_API_BASE`：
    - 加载顺序：`.env` → `.env.local` → `.env.<mode>` → `.env.<mode>.local`（后者覆盖前者）；`.env.local`、`.env.*.local` 已被 `.gitignore` 忽略，用于本机/生产敏感覆盖，不要提交。
    - 开发（`npm run dev:wx` / `dev:h5`）：默认回退 `http://127.0.0.1:18081`；可用 `.env.development.local` 或环境变量覆盖。
