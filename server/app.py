@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sqlite3
+import sys
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -30,6 +31,31 @@ base = os.getenv("USTL_URL", "https://ustl.fwyl.asia").rstrip("/")
 admins = set(os.getenv("USTL_ADMINS", "").split(",")) - {""}
 secret = os.getenv("WX_SECRET", "")
 panel = os.getenv("PANEL_KEY", "")
+PANEL_KEY_MIN_LENGTH = 32
+
+def panel_key_is_weak(value):
+    """非空 PANEL_KEY 过短或字符种类过少时视为弱值；空值保持允许（console 登录不可用）。"""
+    if not value:
+        return False
+    return len(value) < PANEL_KEY_MIN_LENGTH or len(set(value)) < 8
+
+def panel_key_warning(value):
+    """返回弱 PANEL_KEY 告警文本；不包含传入的 key 值，强值或空值返回空串。"""
+    if not panel_key_is_weak(value):
+        return ""
+    return (
+        "[ustl-helper] 警告：PANEL_KEY 强度不足"
+        f"（建议至少 {PANEL_KEY_MIN_LENGTH} 位且包含足够多不同字符，"
+        "可用 openssl rand -hex 32 生成）；弱密钥可能被在线猜解，请尽快轮换。"
+    )
+
+def warn_weak_panel_key(value, stream=None):
+    message = panel_key_warning(value)
+    if message:
+        print(message, file=stream if stream is not None else sys.stderr)
+    return message
+
+warn_weak_panel_key(panel)
 Image.MAX_IMAGE_PIXELS = 12000000
 
 @contextmanager
@@ -226,6 +252,9 @@ def upload(request:Request,file:UploadFile,avatar:bool=False):
         require(db.execute("SELECT count(*) FROM photos WHERE uid=? AND stamp>?",(uid,time.time()-86400)).fetchone()[0]<10,"今日上传已达上限",429)
         db.execute("DELETE FROM photos WHERE status='draft' AND stamp<?",(time.time()-86400,))
         db.execute("INSERT INTO photos VALUES(?,?,?,?,?,?,0,?)",(key,uid,time.time(),"avatar" if avatar else "draft","","",out.getvalue()))
+        if avatar:
+            # 新头像插入成功后再清理本人旧头像；插入失败时不会执行清理且事务回滚
+            db.execute("DELETE FROM photos WHERE uid=? AND status='avatar' AND id<>?",(uid,key))
         return ok(fileID=base+"/media/"+key)
 
 @app.get("/media/{key}")
@@ -252,8 +281,10 @@ def photos(db,d,uid,admin):
         rows=db.execute("SELECT id _id,caption,author,status,featured,stamp*1000 createTime FROM photos WHERE status=? ORDER BY featured DESC,stamp DESC LIMIT ? OFFSET ?",(status,limit,skip))
         return ok([dict(r,image=base+"/media/"+r["_id"]) for r in rows])
     key=field(d,"id")
-    if a in ("reject","delete"):
+    if a=="reject":
         result=db.execute("DELETE FROM photos WHERE id=? AND status IN ('approved','pending')",(key,))
+    elif a=="delete":
+        result=db.execute("DELETE FROM photos WHERE id=? AND status IN ('approved','pending','avatar')",(key,))
     elif a=="approve":
         result=db.execute("UPDATE photos SET status='approved' WHERE id=? AND status='pending'",(key,))
     elif a=="setFeatured":

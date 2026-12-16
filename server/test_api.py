@@ -2,6 +2,9 @@ import datetime as dt
 import io
 import json
 import os
+import sqlite3
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -11,10 +14,11 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 tmp = tempfile.TemporaryDirectory()
+TEST_PANEL_KEY = "test-only-panel-key-0123456789abcdef0123456789abcdef"
 os.environ.update(
     USTL_DATA=tmp.name,
     USTL_URL="https://ustl.test",
-    PANEL_KEY="test-only",
+    PANEL_KEY=TEST_PANEL_KEY,
     WX_SECRET="mock",
     USTL_ADMINS="admin_uid_0000000000000000",
 )
@@ -23,7 +27,7 @@ import app as appmod
 from app import app, Image
 
 c = TestClient(app)
-admin = {"Authorization": "Bearer test-only"}
+admin = {"Authorization": "Bearer " + TEST_PANEL_KEY}
 ADMIN_UID = "admin_uid_0000000000000000"
 
 
@@ -142,6 +146,61 @@ class Test(Base):
 
 
 class TestAuth(Base):
+    def test_panel_key_strength_warning_does_not_leak_value(self):
+        weak_values = ["test-only", "short-secret-value", "a" * 40]
+        for value in weak_values:
+            self.assertTrue(appmod.panel_key_is_weak(value), value)
+            message = appmod.panel_key_warning(value)
+            self.assertTrue(message, value)
+            self.assertNotIn(value, message)
+            stream = io.StringIO()
+            self.assertEqual(appmod.warn_weak_panel_key(value, stream), message)
+            output = stream.getvalue()
+            self.assertIn("PANEL_KEY", output)
+            self.assertIn("强度不足", output)
+            self.assertNotIn(value, output)
+        strong = "0123456789abcdef0123456789abcdef"
+        self.assertFalse(appmod.panel_key_is_weak(strong))
+        self.assertEqual(appmod.panel_key_warning(strong), "")
+        stream = io.StringIO()
+        self.assertEqual(appmod.warn_weak_panel_key(strong, stream), "")
+        self.assertEqual(stream.getvalue(), "")
+        self.assertFalse(appmod.panel_key_is_weak(""))
+        self.assertEqual(appmod.panel_key_warning(""), "")
+        stream = io.StringIO()
+        self.assertEqual(appmod.warn_weak_panel_key("", stream), "")
+        self.assertEqual(stream.getvalue(), "")
+        # 当前测试 fixture 使用的是强值，导入时不应产生告警
+        self.assertFalse(appmod.panel_key_is_weak(appmod.panel))
+        self.assertEqual(appmod.panel_key_warning(appmod.panel), "")
+
+    def test_startup_warns_for_weak_panel_key_without_leaking_value(self):
+        weak = "weak-startup-panel-key"
+        with tempfile.TemporaryDirectory() as data_dir:
+            env = dict(os.environ, USTL_DATA=data_dir, PANEL_KEY=weak)
+            proc = subprocess.run(
+                [sys.executable, "-c", "import app"],
+                cwd=Path(__file__).parent,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("PANEL_KEY", proc.stderr)
+        self.assertIn("强度不足", proc.stderr)
+        self.assertNotIn(weak, proc.stderr)
+
+    def test_empty_panel_key_keeps_console_disabled_and_openid_admin_works(self):
+        adm = self.login(ADMIN_UID)
+        with patch.object(appmod, "panel", ""):
+            res = post("checkAdmin", admin)
+            self.assertEqual((res.json()["isAdmin"], res.json()["openid"]), (False, ""))
+            self.assertEqual(post("managers", admin).status_code, 403)
+            res = post("checkAdmin", adm)
+            self.assertEqual((res.json()["isAdmin"], res.json()["openid"]), (True, ADMIN_UID))
+            self.assertEqual(post("photoManage", adm, action="listPending").status_code, 200)
+
     def test_login_success_and_wechat_request(self):
         with patch("app.fetch", return_value={"openid": "openid_1", "session_key": "x"}) as fetch:
             r = post("login", code="wx-code")
@@ -215,7 +274,7 @@ class TestAuth(Base):
         r_anon = post("checkAdmin")
         self.assertEqual(r_anon.status_code, 200)
         self.assertEqual((r_anon.json()["isAdmin"], r_anon.json()["openid"]), (False, ""))
-        for headers in ({"Authorization": "Bearer nope"}, {"Authorization": "Basic test-only"}):
+        for headers in ({"Authorization": "Bearer nope"}, {"Authorization": "Basic " + TEST_PANEL_KEY}):
             res = post("checkAdmin", headers)
             self.assertEqual((res.json()["isAdmin"], res.json()["openid"]), (False, ""))
         res = post("checkAdmin", normal)
@@ -319,10 +378,97 @@ class TestUpload(Base):
             self.assertEqual(row["status"], "avatar")
         self.assertEqual(c.get(file_id).status_code, 200)
         self.assertEqual(post("photoManage", owner, action="submit", image=file_id).status_code, 400)
-        for act in ("approve", "reject", "delete"):
+        for act in ("approve", "reject"):
             self.assertEqual(post("photoManage", admin, action=act, id=key).status_code, 400)
         self.assertEqual(post("photoManage", admin, action="listApproved").json()["data"], [])
         self.assertEqual(post("photoManage", admin, action="listPending").json()["data"], [])
+
+    def test_avatar_uploads_count_toward_daily_quota(self):
+        u = self.login("openid_avatar_quota")
+        data = png_bytes(size=(2, 2))
+        for i in range(9):
+            r = self.upload(u, data=data)
+            self.assertEqual(r.status_code, 200, (i, r.text))
+        r = self.upload(u, data=data, query="?avatar=true")
+        self.assertEqual(r.status_code, 200, r.text)
+        avatar_id = r.json()["fileID"]
+        avatar_key = avatar_id.rsplit("/", 1)[-1]
+        with appmod.database() as db:
+            counts = {
+                row[0]: row[1]
+                for row in db.execute(
+                    "SELECT status,count(*) FROM photos WHERE uid=? GROUP BY status",
+                    ("openid_avatar_quota",),
+                ).fetchall()
+            }
+        self.assertEqual(counts, {"draft": 9, "avatar": 1})
+        for query in ("", "?avatar=true"):
+            r = self.upload(u, data=data, query=query)
+            self.assertEqual(r.status_code, 429, query)
+            self.assertEqual(r.json()["detail"], "今日上传已达上限")
+        # 超额失败不能误删已有头像
+        self.assertEqual(c.get(avatar_id).status_code, 200)
+        with appmod.database() as db:
+            row = db.execute("SELECT status FROM photos WHERE id=?", (avatar_key,)).fetchone()
+            self.assertEqual(row["status"], "avatar")
+            self.assertEqual(
+                db.execute("SELECT count(*) FROM photos WHERE uid=?", ("openid_avatar_quota",)).fetchone()[0],
+                10,
+            )
+
+    def test_new_avatar_clears_old_avatar_only_for_same_user(self):
+        u1 = self.login("openid_avatar_replace_1")
+        u2 = self.login("openid_avatar_replace_2")
+        other_avatar = self.upload(u2, query="?avatar=true").json()["fileID"]
+        other_draft = self.upload(u2).json()["fileID"]
+        own_draft = self.upload(u1).json()["fileID"]
+        first_avatar = self.upload(u1, query="?avatar=true").json()["fileID"]
+        first_key = first_avatar.rsplit("/", 1)[-1]
+        self.assertEqual(c.get(first_avatar).status_code, 200)
+        second_avatar = self.upload(u1, query="?avatar=true").json()["fileID"]
+        second_key = second_avatar.rsplit("/", 1)[-1]
+        self.assertNotEqual(first_key, second_key)
+        self.assertEqual(c.get(first_avatar).status_code, 404)
+        self.assertEqual(c.get(first_avatar, headers=u1).status_code, 404)
+        self.assertEqual(c.get(first_avatar, headers=admin).status_code, 404)
+        self.assertEqual(c.get(second_avatar).status_code, 200)
+        self.assertEqual(c.get(other_avatar).status_code, 200)
+        self.assertEqual(c.get(own_draft, headers=u1).status_code, 200)
+        self.assertEqual(c.get(other_draft, headers=u2).status_code, 200)
+        with appmod.database() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM photos WHERE id=?", (first_key,)).fetchone())
+            rows = db.execute(
+                "SELECT id,uid,status FROM photos WHERE uid=?", ("openid_avatar_replace_1",)
+            ).fetchall()
+            self.assertEqual(len(rows), 2)
+            self.assertEqual({r["status"] for r in rows}, {"draft", "avatar"})
+            self.assertEqual([r["id"] for r in rows if r["status"] == "avatar"], [second_key])
+            self.assertIsNotNone(
+                db.execute("SELECT 1 FROM photos WHERE id=?", (own_draft.rsplit("/", 1)[-1],)).fetchone()
+            )
+            self.assertEqual(
+                db.execute(
+                    "SELECT status FROM photos WHERE id=?", (other_avatar.rsplit("/", 1)[-1],)
+                ).fetchone()["status"],
+                "avatar",
+            )
+            self.assertIsNotNone(
+                db.execute("SELECT 1 FROM photos WHERE id=?", (other_draft.rsplit("/", 1)[-1],)).fetchone()
+            )
+
+    def test_failed_avatar_insert_keeps_old_avatar(self):
+        u = self.login("openid_avatar_insert_fail")
+        old_avatar = self.upload(u, query="?avatar=true").json()["fileID"]
+        old_key = old_avatar.rsplit("/", 1)[-1]
+        with patch.object(appmod.secrets, "token_hex", return_value=old_key):
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.upload(u, query="?avatar=true")
+        self.assertEqual(c.get(old_avatar).status_code, 200)
+        with appmod.database() as db:
+            rows = db.execute(
+                "SELECT id,status FROM photos WHERE uid=?", ("openid_avatar_insert_fail",)
+            ).fetchall()
+            self.assertEqual([(r["id"], r["status"]) for r in rows], [(old_key, "avatar")])
 
     def test_upload_quota_per_user(self):
         u1 = self.login("openid_quota_1")
@@ -412,6 +558,36 @@ class TestPhotos(Base):
         self.assertEqual(c.get(file_id).status_code, 404)
         self.assertEqual(post("photoManage", admin, action="delete", id=key).status_code, 400)
         self.assertEqual(post("photoManage", action="listApproved").json()["data"], [])
+
+    def test_admin_delete_avatar_permissions_and_media(self):
+        owner = self.login("openid_avatar_delete_owner")
+        other = self.login("openid_avatar_delete_other")
+        file_id = self.upload(owner, query="?avatar=true").json()["fileID"]
+        key = file_id.rsplit("/", 1)[-1]
+        self.assertEqual(post("photoManage", action="delete", id=key).status_code, 403)
+        self.assertEqual(post("photoManage", owner, action="delete", id=key).status_code, 403)
+        self.assertEqual(post("photoManage", other, action="delete", id=key).status_code, 403)
+        self.assertEqual(post("photoManage", admin, action="delete", id="f" * 48).status_code, 400)
+        for act in ("approve", "reject", "setFeatured"):
+            self.assertEqual(
+                post("photoManage", admin, action=act, id=key, featured=True).status_code, 400
+            )
+        self.assertEqual(c.get(file_id).status_code, 200)
+        self.assertEqual(post("photoManage", admin, action="delete", id=key).status_code, 200)
+        self.assertEqual(c.get(file_id).status_code, 404)
+        self.assertEqual(c.get(file_id, headers=owner).status_code, 404)
+        self.assertEqual(c.get(file_id, headers=admin).status_code, 404)
+        self.assertEqual(post("photoManage", admin, action="delete", id=key).status_code, 400)
+        with appmod.database() as db:
+            self.assertIsNone(db.execute("SELECT 1 FROM photos WHERE id=?", (key,)).fetchone())
+        # OpenID 管理员（非 PANEL_KEY）同样可删除头像
+        openid_admin = self.login(ADMIN_UID)
+        second_id = self.upload(owner, query="?avatar=true").json()["fileID"]
+        second_key = second_id.rsplit("/", 1)[-1]
+        self.assertEqual(
+            post("photoManage", openid_admin, action="delete", id=second_key).status_code, 200
+        )
+        self.assertEqual(c.get(second_id).status_code, 404)
 
     def test_reject_draft_and_unknown_actions(self):
         u = self.login("openid_rej")
