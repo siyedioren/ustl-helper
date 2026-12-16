@@ -154,14 +154,14 @@ npx jest --runInBand
 ```bash
 cd server
 python3 -m venv .venv
-.venv/bin/pip install -r requirements.lock
+.venv/bin/pip install --require-hashes -r requirements.lock
 .venv/bin/python -m unittest test_api test_backup test_migrations test_import_exams test_catalog -v
 
 # 仅标准库测试（不依赖 fastapi）：
 python3 -m unittest -v test_backup test_migrations test_import_exams test_catalog
 ```
 
-> 依赖文件与版本：当前 `server/requirements.lock` 与本地被忽略的 `server/.venv` 已安装版本仍不一致（本地 `.venv` 可能按未锁定的 `requirements.in` 安装）；上线前须按最终锁文件重建并对齐，不要混用。
+> 依赖文件与版本：`server/requirements.lock` 现带 SHA-256 hash（20 个版本与之前一致，新环境请用 `pip install --require-hashes -r requirements.lock` 安装）；本地被忽略的 `server/.venv` 仍有少量版本差异，上线前按 lock 重建。pip-audit 对 `pillow 12.3.0` 报 42 条已知漏洞（修复版 13.0.0 需 Python≥3.11，服务器 Python 3.10.12 暂无法升级），详见 [依赖审计](docs/依赖审计.md)。
 >
 > 本地复跑结果（第二轮整合后工作区）：`npx tsc --noEmit` 通过；`npx jest --runInBand` 5 个测试套件 36 项通过；`server/.venv` 下 `python -m unittest test_api test_backup test_migrations test_import_exams test_catalog` 86 项全部通过（`test_api` 31、`test_backup` 21、`test_migrations` 13、`test_import_exams` 12、`test_catalog` 9）；系统 `python3` 四项标准库测试 55 项通过；按 `requirements.lock` 新建 venv 后 `test_api` 31 项通过。完整 `taro build` 本地未完成（主机可用内存不足被 OOM Kill，见 [构建与依赖](docs/构建与依赖.md)），线上与真机项未验证，详见 [上线检查清单](docs/上线检查清单.md)。
 >
@@ -188,6 +188,7 @@ python3 -m py_compile server/app.py server/migrations.py server/backup.py server
 - [数据库迁移](docs/数据库迁移.md)：`PRAGMA user_version` schema 版本、幂等/回滚与上线前检查
 - [构建与依赖](docs/构建与依赖.md)：Node/Python 依赖声明、可复现安装、OOM 原因与低内存构建方案
 - [安全审查](docs/安全审查.md)：安全审查结论、本地加固、精确补丁与需主人决策项
+- [依赖审计](docs/依赖审计.md)：带 hash 的 requirements.lock、pip check/pip-audit 结果与 Pillow 风险
 - [上线变更记录](docs/上线变更记录.md)：2026-12-17 线上接入的备份位置、验证输出与回滚命令
 - [新生必读文案](docs/新生必读文案.md)：业务文案
 

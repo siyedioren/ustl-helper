@@ -4,7 +4,7 @@ cloud.init({ env: cloud.DYNAMIC_CURRENT_ENV });
 
 const db = cloud.database();
 
-// 管理员 openid（私有信息，提交前请删除真实值）
+// 管理员 openid 占位符（真实值请通过服务器 /etc/ustl-helper.env 的 USTL_ADMINS 或网页 /manage 的 managers 表配置，勿提交真实值）
 const ADMINS = [
   { openid: 'REPLACE_WITH_ADMIN_OPENID' },
 ];
