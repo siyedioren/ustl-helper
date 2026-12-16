@@ -1,3 +1,4 @@
+import { useCampus } from "@/hooks/campus";
 import "./index.scss";
 
 import { Image, Input, MovableArea, MovableView, ScrollView, View } from "@tarojs/components";
@@ -24,8 +25,8 @@ export default function GuideIndex() {
   const [selectIndex, setSelectIndex] = useState(-1);
   const [passiveIndex, setPassiveIndex] = useState(-1);
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [mapUrl, setMapUrl] = useState("/static/campus_map.jpg");
-  const [mapErr, setMapErr] = useState("");
+  const [mapUrl] = useState("/static/campus_map.jpg");
+  const [mapErr] = useState("");
   const [viewSize, setViewSize] = useState({ w: 375, h: 195 });
 
   useEffect(() => {
@@ -41,17 +42,20 @@ export default function GuideIndex() {
   //     .catch(err => { setMapUrl(""); setMapErr(String(err.message || err)); });
   // }, []);
 
+  const { buildings } = useCampus();
   const filteredData = useMemo(() => {
-    const part = GUIDE_CONFIG[activeTab];
+    const data = GUIDE_CONFIG[activeTab].data.map(item => ({
+      ...item, name: buildings.find(b => b.id === item.id)?.name || item.name,
+    }));
     const keyword = searchKeyword.trim().toLowerCase();
     return keyword
-      ? part.data.filter(
+      ? data.filter(
           b =>
             b.name.toLowerCase().includes(keyword) ||
             b.description.toLowerCase().includes(keyword)
         )
-      : part.data;
-  }, [activeTab, searchKeyword]);
+      : data;
+  }, [activeTab, searchKeyword, buildings]);
 
   const onSwitchTab = (index: number) => {
     setActiveTab(index);

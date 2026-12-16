@@ -1,0 +1,21 @@
+[Unit]
+Description=USTL campus API
+After=network.target
+[Service]
+User=ustl-helper
+Group=ustl-helper
+WorkingDirectory=/opt/ustl-helper
+EnvironmentFile=/etc/ustl-helper.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/ustl-helper/venv/bin/uvicorn app:app --host 127.0.0.1 --port 18081 --no-access-log --no-proxy-headers
+Restart=on-failure
+StateDirectory=ustl-helper
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+MemoryMax=512M
+[Install]
+WantedBy=multi-user.target

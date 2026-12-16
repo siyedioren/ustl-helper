@@ -1,43 +1,22 @@
 import "./index.scss";
 
 import { Input, Text, View } from "@tarojs/components";
-import Taro, { useLoad } from "@tarojs/taro";
+import Taro from "@tarojs/taro";
 import { useMemo, useState } from "react";
 
-import { Cache } from "@/utils/cache";
-
-interface PhoneItem {
-  name: string;
-  phone: string;
-  category: string;
-  desc?: string;
-}
-
-const CATEGORIES = ["全部", "行政部门", "后勤服务", "安全医疗", "学院办公室", "图书馆", "其他"];
-
-const PHONE_DATA: PhoneItem[] = [
-  { name: "校内宿舍物业经理", phone: "13804926228", category: "后勤服务" },
-  { name: "校内宿舍24小时报修 / 维修电话", phone: "5928444", category: "后勤服务", desc: "小号：888444" },
-  { name: "学校报警", phone: "5928110", category: "安全医疗", desc: "小号：888110" },
-  { name: "校医电话", phone: "5929221", category: "安全医疗" },
-];
+import { report, useCampus } from "@/hooks/campus";
 
 export default function PhonebookIndex() {
   const [active, setActive] = useState(0);
   const [keyword, setKeyword] = useState("");
 
-  useLoad(() => {
-    const cached = Cache.get("phonebook_data");
-    if (cached) {
-      // 数据已硬编码，无需更新状态
-    }
-    Cache.set("phonebook_data", PHONE_DATA, 24 * 60);
-  });
+  const { phones, byKey } = useCampus();
+  const categories = useMemo(() => ["全部", ...Array.from(new Set(phones.map(p => p.category)))], [phones]);
 
   const filtered = useMemo(() => {
-    let list = PHONE_DATA;
+    let list = phones;
     if (active !== 0) {
-      list = list.filter((item) => item.category === CATEGORIES[active]);
+      list = list.filter((item) => item.category === categories[active]);
     }
     if (keyword.trim()) {
       const kw = keyword.trim().toLowerCase();
@@ -49,7 +28,7 @@ export default function PhonebookIndex() {
       );
     }
     return list;
-  }, [active, keyword]);
+  }, [active, keyword, phones, categories]);
 
   const handleCall = (phone: string) => {
     Taro.makePhoneCall({ phoneNumber: phone });
@@ -70,7 +49,7 @@ export default function PhonebookIndex() {
 
       {/* 分类筛选 */}
       <View className="filter-bar">
-        {CATEGORIES.map((cat, idx) => (
+        {categories.map((cat, idx) => (
           <View
             key={idx}
             className={`filter-btn ${idx === active ? "filter-btn-active" : ""}`}
@@ -99,6 +78,8 @@ export default function PhonebookIndex() {
               <Text className="phone-icon">📞</Text>
               <Text className="phone-num-text">{item.phone}</Text>
             </View>
+            {byKey.get("phone:" + item.name)?.source && <View className="campus-source">来源 · {byKey.get("phone:" + item.name)?.source}</View>}
+              <Text className="campus-report" onClick={() => report("phone", item.name, item.name)}>电话纠错</Text>
           </View>
         ))}
 

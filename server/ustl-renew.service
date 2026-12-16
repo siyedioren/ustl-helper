@@ -1,0 +1,5 @@
+[Unit]
+Description=Renew only the USTL certificate
+[Service]
+Type=oneshot
+ExecStart=/opt/sunrun/saas/.venv/bin/certbot renew --quiet --config-dir /etc/ustl-tls --work-dir /var/lib/ustl-acme --logs-dir /var/log/ustl-acme --cert-name ustl.fwyl.asia --deploy-hook "systemctl restart ustl-edge.service"

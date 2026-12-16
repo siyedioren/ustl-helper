@@ -1,154 +1,85 @@
+import { backend } from "@/utils/backend";
 import "./index.scss";
-
-import { Map, View } from "@tarojs/components";
-import Taro from "@tarojs/taro";
-import React, { useEffect, useState } from "react";
-
-import { Dot } from "@/components/dot";
-import { Layout } from "@/components/layout";
+import { Input, Map, Text, View } from "@tarojs/components";
+import Taro, { useLoad } from "@tarojs/taro";
+import { useMemo, useState } from "react";
 import { PATH } from "@/config/page";
-import { Toast } from "@/utils/toast";
+import { matchesPlace } from "@/config/campus";
+import { report, useCampus } from "@/hooks/campus";
+import { DEFAULT_LATITUDE, DEFAULT_LONGITUDE, type Building } from "./constant";
 
-import { BUILDINGS, DEFAULT_LATITUDE, DEFAULT_LONGITUDE } from "./constant";
-import styles from "./index.module.scss";
-
-interface Building {
-  id: number;
-  name: string;
-  latitude: number;
-  longitude: number;
-}
-
-function toMarker(building: Building) {
-  return {
-    id: building.id,
-    latitude: building.latitude,
-    longitude: building.longitude,
-    title: building.name,
-    iconPath: "/static/marker.png",
-    width: 24,
-    height: 24,
-    label: {
-      content: building.name,
-      color: "#000000",
-      fontSize: 12,
-      borderRadius: 4,
-      bgColor: "#ffffff",
-      padding: 4,
-      textAlign: "center",
-    },
-  };
-}
+const center = { latitude: DEFAULT_LATITUDE, longitude: DEFAULT_LONGITUDE };
+const categories = ["全部", "教学楼", "宿舍", "食堂", "体育", "其他"];
 
 export default function Index() {
-  const [latitude, setLatitude] = useState(DEFAULT_LATITUDE);
-  const [longitude, setLongitude] = useState(DEFAULT_LONGITUDE);
-  const [msg, setMsg] = useState("定位中");
-  const [dot, setDot] = useState("#FFB800");
-  const [markers, setMarkers] = useState<any[]>([]);
-  const [error, setError] = useState("");
-  const [showLocation, setShowLocation] = useState(false);
-
-  const handleLocate = () => {
-    Taro.getLocation({ type: "gcj02", isHighAccuracy: true })
-      .then((res) => {
-        setLongitude(res.longitude);
-        setLatitude(res.latitude);
-        setMsg("定位成功");
-        setDot("#009688");
-        setShowLocation(true);
-        setError("");
-      })
-      .catch((err) => {
-        setMsg("定位失败");
-        setDot("#FF5722");
-        setShowLocation(false);
-        const errMsg = err && err.errMsg ? err.errMsg : String(err);
-        if (errMsg.includes("auth") || errMsg.includes("authorize")) {
-          setError("定位权限被拒绝，请前往设置开启位置权限");
-        } else if (errMsg.includes("requiredPrivateInfos") || errMsg.includes("not declared") || errMsg.includes("暂未开通")) {
-          setError("小程序后台未开通定位接口，请在微信公众平台申请开通 getLocation");
-        } else if (errMsg.includes("system") || errMsg.includes("定位服务")) {
-          setError("手机系统定位未开启，请检查系统设置");
-        } else {
-          setError("定位失败，已显示默认校园中心位置");
-        }
-      });
+  const { buildings, offline, byKey } = useCampus();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("全部");
+  const [selected, select] = useState<number>();
+  const [position, move] = useState(center);
+  const [located, show] = useState(false);
+  const [error, warn] = useState("");
+  const results = useMemo(() => buildings.filter(b =>
+    (category === "全部" || b.category === category) && matchesPlace(b, query)
+  ), [buildings, query, category]);
+  const active = results.find(b => b.id === selected);
+  const focus = (b: Building) => {
+    move({ latitude: b.latitude, longitude: b.longitude });
+    select(b.id);
+    Taro.pageScrollTo({ scrollTop: 0, duration: 180 });
   };
-
-  useEffect(() => {
-    Taro.cloud.callFunction({ name: "userStats", data: { action: "pageView", page: "campus/map" } }).catch(() => {});
-    setMarkers(BUILDINGS.map(toMarker));
-
-    Taro.getSetting()
-      .then((res) => {
-        const auth = res.authSetting && res.authSetting["scope.userLocation"];
-        if (auth === true) {
-          handleLocate();
-        } else if (auth === false) {
-          setMsg("定位权限被拒绝");
-          setDot("#FF5722");
-          setError("定位权限被拒绝，请前往设置开启位置权限");
-        } else {
-          Taro.authorize({ scope: "scope.userLocation" })
-            .then(handleLocate)
-            .catch(() => {
-              setMsg("定位授权失败");
-              setDot("#FF5722");
-              setError("需要位置权限才能定位到当前位置");
-            });
-        }
-      })
-      .catch(() => handleLocate());
-  }, []);
-
-  const handleOpenSetting = () => {
-    Taro.openSetting();
+  const locate = async () => {
+    try {
+      const { latitude, longitude } = await Taro.getLocation({ type: "gcj02" });
+      show(true);
+      move({ latitude, longitude });
+      select(undefined);
+      warn("");
+    } catch { warn("暂时无法定位，可检查位置权限。搜索和导航仍可使用。"); }
   };
-
-  const handleMapError = (err: any) => {
-    console.log("map error:", err);
-    setError("地图加载失败，请重试");
-  };
-
+  const navigate = (b: Building) => Taro.openLocation({
+    name: b.name, address: b.description, latitude: b.latitude, longitude: b.longitude,
+  }).catch(() => warn("无法打开导航，请稍后再试"));
+  useLoad(() => {
+    backend.callFunction({ name: "userStats", data: { action: "pageView", page: "campus/map" } }).catch(() => {});
+  });
   return (
-    <React.Fragment>
-      <Layout title="了科地图" topSpace>
-        <View className={styles.tips}>
-          <Dot background={dot}></Dot>
-          <View>{msg}</View>
-          <View>{longitude.toFixed(6)}</View>
-          <View>{latitude.toFixed(6)}</View>
+    <View className="campus-map">
+      <View className="map-query">
+        <Input value={query} placeholder="搜索楼名、楼号或学院" onInput={e => { setQuery(e.detail.value); select(undefined); move(center); }} onConfirm={() => results[0] && focus(results[0])} />
+        {query && <Text onClick={() => { setQuery(""); select(undefined); }}>清空</Text>}
+      </View>
+      <View className="map-tabs">{categories.map(c =>
+        <Text key={c} className={c === category ? "chosen" : ""} onClick={() => { setCategory(c); select(undefined); move(center); }}>{c}</Text>
+      )}</View>
+      <Map className="map-stage" latitude={position.latitude} longitude={position.longitude}
+        scale={active ? 17 : 15} showLocation={located} onError={() => warn("地图加载失败，可从下方列表选择地点")}
+        markers={results.map(b => ({
+          id: b.id, latitude: b.latitude, longitude: b.longitude, title: b.name,
+          iconPath: "/static/marker.png", width: b.id === selected ? 32 : 18, height: b.id === selected ? 32 : 18,
+        }))}
+        onMarkerTap={e => { const target = results.find(b => b.id === Number(e.detail.markerId)); if (target) focus(target); }} />
+      <View className="map-links"><Text onClick={locate}>定位到我</Text>
+        <Text onClick={() => { move(center); select(undefined); }}>回到校园</Text>
+        <Text onClick={() => Taro.navigateTo({url: PATH.GUIDE})}>图文导览 ›</Text></View>
+      {error && <View className="map-note">{error}</View>}
+      {offline && <View className="map-note">同步失败，正在使用已有地点数据</View>}
+      {active && <View className="map-focus">
+        <View>{active.name}</View>
+              {byKey.get("map:" + active.id)?.source && <View className="campus-source">来源 · {byKey.get("map:" + active.id)?.source}</View>}
+        <View className="map-links">
+          <Text onClick={() => navigate(active)}>去这里</Text>
+          <Text onClick={() => Taro.navigateTo({ url: PATH.GUIDE_DETAIL + "?id=" + active.id })}>建筑详情</Text>
+          <Text onClick={() => report("map", String(active.id), active.name)}>位置纠错</Text>
         </View>
-
-        {error && (
-          <View className={styles.errorBox}>
-            <View className={styles.errorText}>{error}</View>
-            {error.includes("权限") && (
-              <View className={styles.errorBtn} onClick={handleOpenSetting}>
-                去开启
-              </View>
-            )}
-          </View>
-        )}
-
-        <View className={styles.mapContainer}>
-          <Map
-            className={styles.card}
-            longitude={longitude}
-            latitude={latitude}
-            enable-building
-            enable-poi={false}
-            markers={markers}
-            onError={handleMapError}
-            show-location={showLocation}
-            show-scale
-          ></Map>
-        </View>
-      </Layout>
-    </React.Fragment>
+      </View>}
+      <View className="map-note">{results.length ? "共 " + results.length + " 个地点" : "没有匹配地点，试试其他关键词或分类"}</View>
+      {results.map(b => <View key={b.id} className="map-row" onClick={() => focus(b)}>
+        <View>{b.name}<View className="map-type">{b.category}</View></View>
+        <Text onClick={e => { e.stopPropagation(); navigate(b); }}>导航</Text>
+      </View>)}
+    </View>
   );
 }
-
-Index.onShareAppMessage = () => ({ title: "了科小站 - 校园地图", path: PATH.MAP });
+Index.onShareAppMessage = () => ({ title: "了科小站 · 校园地图", path: PATH.MAP });
 Index.onShareTimeline = () => void 0;

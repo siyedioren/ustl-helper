@@ -1,3 +1,4 @@
+import { report } from "@/hooks/campus";
 import { Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import React, { useState } from "react";
@@ -31,6 +32,7 @@ export default function FreshmanDetail() {
   return (
     <React.Fragment>
       <Layout title={category.name} color={category.color} inheritColor topSpace>
+        <View className="campus-report" onClick={() => report("other", category.name, "新生指南 · " + category.name)}>内容纠错</View>
         <View className={styles.list}>
           {category.sections.map((section, idx) => {
             const isExpanded = expandedIds.has(idx);

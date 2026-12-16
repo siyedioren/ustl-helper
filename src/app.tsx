@@ -1,3 +1,4 @@
+import "./app.scss";
 import "./styles/global.scss";
 
 import Taro, { useLaunch, usePageNotFound } from "@tarojs/taro";
@@ -6,26 +7,14 @@ import type { FC } from "react";
 
 import { ErrorBoundary } from "./components/error";
 import { App as AppAPI } from "./utils/app";
-import { CLOUD_ENV } from "./config/cloud";
 import { PATH } from "./utils/constant";
 import { Nav } from "./utils/nav";
 import useStore from "./store";
 
 const AppLauncher: FC = ({ children }) => {
   useLaunch(() => {
-    // 初始化微信云开发（图书检索需要使用云函数代理请求图书馆 OPAC）
-    Taro.cloud.init({
-      env: CLOUD_ENV,
-      traceUser: true,
-    });
     AppAPI.update();
     AppAPI.init();
-
-    // 设置全局 store 初始值（不覆盖持久化的 theme）
-    useStore.getState().setApp({
-      term: "2024-2025-2",
-      termStart: "2025-02-24",
-    });
 
   });
 

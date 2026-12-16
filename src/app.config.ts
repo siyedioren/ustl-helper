@@ -6,6 +6,7 @@ export default defineAppConfig({
     "pages/user/index/index",
     "pages/user/favorites/index",
     "pages/user/history/index",
+    "pages/user/about/index",
     "pages/app/404/index",
     "pages/func/campus/guide/index",
     "pages/func/campus/guide/pages/detail/index",
@@ -18,6 +19,8 @@ export default defineAppConfig({
     {
       root: "pages/plus",
       pages: [
+        "correction/index",
+        "manage/index",
         "tools/gpa/index",
         "tools/countdown/index",
         "info/websites/index",

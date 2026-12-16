@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up USTL campus database
+After=ustl-helper.service
+[Service]
+Type=oneshot
+User=ustl-helper
+Group=ustl-helper
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/ustl-helper/backup.py
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/backups/ustl-helper
+NoNewPrivileges=yes

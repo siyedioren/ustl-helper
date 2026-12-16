@@ -1,8 +1,8 @@
+import { backend } from "@/utils/backend";
 import { Input, Picker, Switch, Text, Textarea, View } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
-import React, { useState } from "react";
+import { useState } from "react";
 
-import { Nav } from "@/utils/nav";
 import { Toast } from "@/utils/toast";
 
 import styles from "./index.module.scss";
@@ -46,7 +46,7 @@ export default function AdminPage() {
     const today = new Date().toISOString().slice(0, 10);
     setForm(prev => ({ ...prev, date: today }));
 
-    Taro.cloud.callFunction({ name: "checkAdmin" })
+    backend.callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.openid) {
           setForbiddenOpenid(res.result.openid);
@@ -67,7 +67,7 @@ export default function AdminPage() {
 
   const fetchList = () => {
     setLoading(true);
-    Taro.cloud.callFunction({
+    backend.callFunction({
       name: "newsFetch",
       data: { type: "announcement", category: "全部", skip: 0, limit: 50 },
     })
@@ -102,7 +102,7 @@ export default function AdminPage() {
     if (editingId) data.id = editingId;
     data.doc = { ...form };
 
-    Taro.cloud.callFunction({ name: "postManage", data })
+    backend.callFunction({ name: "postManage", data })
       .then((res: any) => {
         if (res.result && res.result.code === 0) {
           Toast.info(editingId ? "更新成功" : "发布成功");
@@ -138,7 +138,7 @@ export default function AdminPage() {
       content: "删除后不可恢复，是否继续？",
     }).then((res: any) => {
       if (res.confirm) {
-        Taro.cloud.callFunction({ name: "postManage", data: { action: "delete", id } })
+        backend.callFunction({ name: "postManage", data: { action: "delete", id } })
           .then((res2: any) => {
             if (res2.result && res2.result.code === 0) {
               Toast.info("删除成功");

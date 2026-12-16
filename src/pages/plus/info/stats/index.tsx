@@ -1,5 +1,6 @@
+import { backend } from "@/utils/backend";
 import { Text, View } from "@tarojs/components";
-import Taro, { useLoad } from "@tarojs/taro";
+import { useLoad } from "@tarojs/taro";
 import { useState } from "react";
 
 import styles from "./index.module.scss";
@@ -25,7 +26,7 @@ export default function StatsPage() {
   const [pageStats, setPageStats] = useState<PageStat[]>([]);
 
   useLoad(() => {
-    Taro.cloud.callFunction({ name: "checkAdmin" })
+    backend.callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.isAdmin) {
           setIsAdmin(true);
@@ -44,8 +45,8 @@ export default function StatsPage() {
   const fetchStats = () => {
     setLoading(true);
     Promise.all([
-      Taro.cloud.callFunction({ name: "userStats", data: { action: "stats" } }),
-      Taro.cloud.callFunction({ name: "userStats", data: { action: "pageStats" } }),
+      backend.callFunction({ name: "userStats", data: { action: "stats" } }),
+      backend.callFunction({ name: "userStats", data: { action: "pageStats" } }),
     ])
       .then(([statsRes, pageRes]: any) => {
         if (statsRes.result && statsRes.result.code === 0) {
@@ -90,7 +91,7 @@ export default function StatsPage() {
             </View>
           </View>
         ) : (
-          <View className={styles.loading}>加载中...</View>
+          <View className={styles.loading}>{loading ? "加载中..." : "暂无数据"}</View>
         )}
       </View>
 

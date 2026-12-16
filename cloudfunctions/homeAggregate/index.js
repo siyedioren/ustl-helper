@@ -114,23 +114,6 @@ function fetchWeather(lat, lon, timeoutMs = 3000) {
   });
 }
 
-function fallbackWeather() {
-  return {
-    sky: '晴',
-    temp: 20,
-    min: 15,
-    max: 25,
-    feelsLike: 20,
-    humidity: 50,
-    windDir: '南风',
-    windScale: '2级',
-    isDay: true,
-    precipitation: 0,
-    rainProb: 0,
-    future: [],
-  };
-}
-
 function parseWeatherCode(code) {
   const map = {
     0: '晴', 1: '多云', 2: '多云', 3: '阴',
@@ -249,7 +232,7 @@ async function getWeather(city) {
     return { code: 0, data: payload, fromCache: false };
   } catch (err) {
     // 任何异常都返回兜底天气，避免拖垮首页聚合
-    return { code: 0, data: fallbackWeather(), fromCache: false, fallback: true, msg: String(err) };
+    return { code: -1, data: null, fromCache: false, fallback: true, msg: String(err) };
   }
 }
 
@@ -276,7 +259,7 @@ exports.main = async (event, context) => {
     const post = postData && postData.length > 0 ? postData[0] : null;
 
     // 3. 内联获取天气，避免云函数嵌套调用
-    const weatherRes = await getWeather(event.city || '鞍山');
+    const weatherRes = event.skipWeather ? null : await getWeather(event.city || '鞍山');
     const weather = weatherRes && weatherRes.code === 0 ? weatherRes.data : null;
 
     // 4. 读取每日一句

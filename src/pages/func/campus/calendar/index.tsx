@@ -1,3 +1,4 @@
+import { report, useCampus } from "@/hooks/campus";
 import type { CommonEventFunction, PickerSelectorProps } from "@tarojs/components";
 import { Picker, Text, View } from "@tarojs/components";
 import React, { useState } from "react";
@@ -7,9 +8,9 @@ import { Icon } from "@/components/icon";
 import { Layout } from "@/components/layout";
 import { cs } from "laser-utils";
 
-import { TODAY, WEEK_HEADER } from "./constant";
+import { WEEK_HEADER } from "./constant";
 import type { CalendarData, TermData } from "./constant";
-import { TERMS } from "./constant";
+
 import styles from "./index.module.scss";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -21,33 +22,15 @@ const fmt = (date: Date, pattern: string): string => {
     .replace("dd", pad2(date.getDate()));
 };
 
-const diffDays = (a: Date, b: Date): number => {
-  const t1 = Date.UTC(a.getFullYear(), a.getMonth(), a.getDate());
-  const t2 = Date.UTC(b.getFullYear(), b.getMonth(), b.getDate());
-  return Math.floor((t1 - t2) / (1000 * 60 * 60 * 24));
-};
-
-const parseDate = (str: string): Date => {
-  const [y, m, d] = str.split("-").map(Number);
-  return new Date(y, m - 1, d);
-};
-
-const getDefaultDateForTerm = (item: TermData): Date => {
-  const now = parseDate(TODAY);
-  const start = parseDate(item.startdata);
-  const end = new Date(start.getTime());
-  end.setDate(start.getDate() + item.weekcount * 7 - 1);
-  end.setHours(0, 0, 0, 0);
-  if (now.getTime() >= start.getTime() && now.getTime() <= end.getTime()) {
-    return now;
-  }
-  return start;
-};
+import { currentTerm, diffDays, parseDate, termWeek } from "./dates";
 
 export default function CalendarIndex() {
-  const [range] = useState(TERMS.map(t => t.term));
-  const [index, setIndex] = useState(0);
-  const [data] = useState<TermData[]>(TERMS);
+  const { terms: TERMS, byKey, offline } = useCampus();
+  const TODAY = fmt(new Date(), "yyyy-MM-dd");
+  const current = currentTerm(parseDate(TODAY), TERMS);
+  const range = ["当前学期暂无数据", ...TERMS.map(t => t.term)];
+  const [index, setIndex] = useState(current);
+  const data = TERMS;
   const [loaded, setLoaded] = useState(false);
   const [curTerm, setCurTerm] = useState("");
   const [curMonth, setCurMonth] = useState("");
@@ -60,9 +43,11 @@ export default function CalendarIndex() {
   const [calendar, setCalendar] = useState<CalendarData[][]>([]);
 
   React.useEffect(() => {
-    onDatePickerChange(TERMS[0]);
+    setIndex(current);
+    setLoaded(false);
+    if (current >= 0) onDatePickerChange(TERMS[current]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [TERMS, TODAY]);
 
   const deployCalendar = (origin: Date, item: TermData) => {
     const deliver = new Date(origin.getTime());
@@ -77,7 +62,7 @@ export default function CalendarIndex() {
     deliver.setDate(deliver.getDate() - (monthStartWeekDay - 1));
     deliver.setHours(0, 0, 0, 0);
 
-    const termStartDate = parseDate(item.startdata);
+
     const originMonth = origin.getMonth();
     const result: CalendarData[][] = [];
 
@@ -89,9 +74,8 @@ export default function CalendarIndex() {
         const day = deliver.getDate();
 
         if (k === 0) {
-          week = diffDays(deliver, termStartDate) / 7 + 1;
-          week = deliver.getTime() >= termStartDate.getTime() ? week : 0;
-          inside.push({ day: week, type: -1 });
+          week = termWeek(deliver, item);
+          inside.push({ day: week || "–", type: -1 });
         }
 
         const cell: CalendarData = { day, type: 0 };
@@ -136,16 +120,16 @@ export default function CalendarIndex() {
     const now = parseDate(TODAY);
     setVacationDiff(diffDays(start, now));
 
-    const targetDate = originDate || getDefaultDateForTerm(item);
+    const targetDate = originDate || (termWeek(now, item) ? now : parseDate(item.startdata));
     deployCalendar(targetDate, item);
   };
 
   const onPickerChange: CommonEventFunction<PickerSelectorProps.ChangeEventDetail> = e => {
-    const i = e.detail.value as number;
+    const i = Number(e.detail.value) - (current < 0 ? 1 : 0);
+    if (i < 0) { setIndex(-1); setLoaded(false); return; }
     setIndex(i);
     const item = data[i];
-    const target = getDefaultDateForTerm(item);
-    onDatePickerChange(item, target);
+    onDatePickerChange(item);
   };
 
   const onSwitchMonth = (next: number) => {
@@ -160,13 +144,23 @@ export default function CalendarIndex() {
     <React.Fragment>
       <Layout title="校历查询">
         <View className={styles.selector}>
-          <View>请选择学期</View>
-          <Picker value={index} range={range} className="a-link" onChange={onPickerChange}>
-            <View>{range[index]}</View>
+          <View>选择学期</View>
+          <Picker value={current < 0 ? index + 1 : index} range={current < 0 ? range : range.slice(1)} className="a-link" onChange={onPickerChange}>
+            <View>{range[index + 1]} ▾</View>
           </Picker>
         </View>
+        {current < 0 && (
+          <View className={styles.missing}>
+            暂无覆盖今天的校历，请以学校通知为准。可在上方选择往期学期查看。
+          </View>
+        )}
       </Layout>
-      {loaded && (
+      <Layout>
+        {offline && <View>同步失败，正在显示已有校历</View>}
+        {byKey.get("term:" + curTerm) && loaded && <View>来源 · {byKey.get("term:" + curTerm)?.source}</View>}
+        <View className="campus-report" onClick={() => report("term", loaded ? curTerm : "新增学期", loaded ? curTerm : "校历缺失")}>校历纠错或补充</View>
+      </Layout>
+      {loaded && data[index] && (
         <React.Fragment>
           <Layout>
             <View className="y-center a-flex-space-between">
@@ -177,15 +171,15 @@ export default function CalendarIndex() {
                 </View>
                 <Icon type="arrow-right" onClick={() => onSwitchMonth(1)}></Icon>
               </View>
-              <View className={cs("y-center", styles.opContainer)}>
+              {current >= 0 && <View className={cs("y-center", styles.opContainer)}>
                 <View
                   className="y-center x-center"
                   style={{ background: "rgb(var(--blue-6))" }}
-                  onClick={() => deployCalendar(parseDate(TODAY), data[index])}
+                  onClick={() => { setIndex(current); onDatePickerChange(data[current]); }}
                 >
                   <Text style={{ color: "#fff", fontSize: 12 }}>今</Text>
                 </View>
-              </View>
+              </View>}
             </View>
             <View>
               <View className={styles.line}>
@@ -238,7 +232,7 @@ export default function CalendarIndex() {
               </View>
               <View style={{ width: "24%" }}>
                 <Dot background="#9f8bec"></Dot>
-                <View className="text">周次:{weekCount}</View>
+                <View className="text">共{weekCount}周</View>
               </View>
               <View style={{ width: "36%" }}>
                 <Dot background="#ff6347"></Dot>
@@ -258,7 +252,7 @@ export default function CalendarIndex() {
               </View>
               <View style={{ width: "36%" }}>
                 <Dot background="#ff6347"></Dot>
-                <View className="text">距离:{vacationDiff}天</View>
+                <View className="text">{vacationDiff > 0 ? "距假期" + vacationDiff + "天" : vacationDiff === 0 ? "今日放假" : "假期已开始"}</View>
               </View>
             </View>
           </Layout>

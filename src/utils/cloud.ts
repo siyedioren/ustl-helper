@@ -1,4 +1,5 @@
-import Taro from "@tarojs/taro";
+import { backend } from "@/utils/backend";
+
 
 export interface BannerItem {
   image: string;
@@ -6,7 +7,7 @@ export interface BannerItem {
 }
 
 function isCloudFileID(value: string): boolean {
-  return value && value.startsWith("cloud://");
+  return !!value && value.startsWith("cloud://");
 }
 
 export async function resolveCloudUrls(list: (string | BannerItem)[]): Promise<BannerItem[]> {
@@ -28,7 +29,7 @@ export async function resolveCloudUrls(list: (string | BannerItem)[]): Promise<B
   }
 
   try {
-    const res: any = await Taro.cloud.callFunction({
+    const res: any = await backend.callFunction({
       name: "resolveFiles",
       data: { list: cloudIds },
     });

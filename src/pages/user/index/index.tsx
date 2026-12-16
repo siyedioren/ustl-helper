@@ -1,3 +1,5 @@
+import { backend } from "@/utils/backend";
+import { report } from "@/hooks/campus";
 import "./index.scss";
 
 import { Button, Image, Input, Picker, Text, View } from "@tarojs/components";
@@ -31,7 +33,7 @@ export default function User() {
   const [isAdmin, setIsAdmin] = useState(false);
 
   useLoad(() => {
-    Taro.cloud.callFunction({ name: "checkAdmin" })
+    backend.callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.isAdmin) setIsAdmin(true);
       })
@@ -53,7 +55,7 @@ export default function User() {
 
     const uploadAvatar = (avatarUrl: string, openid: string) => {
       if (avatarUrl && (avatarUrl.startsWith("http://tmp/") || avatarUrl.startsWith("wxfile://"))) {
-        Taro.cloud
+        backend
           .uploadFile({
             cloudPath: `avatars/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.png`,
             filePath: avatarUrl,
@@ -70,7 +72,7 @@ export default function User() {
     const doLogin = (avatarUrl: string) => {
       Taro.login({
         success: (res) => {
-          Taro.cloud
+          backend
             .callFunction({ name: "login", data: { code: res.code } })
             .then((r: any) => {
               const openid = r.result?.openid || "";
@@ -102,6 +104,8 @@ export default function User() {
   };
 
   const handleLogout = () => {
+    backend.logout();
+    setIsAdmin(false);
     setUser({
       openid: null,
       avatar: "",
@@ -242,10 +246,16 @@ export default function User() {
           <Text>清除缓存</Text>
           <Text className={styles.version}>{cache.sentence ? "有缓存" : "无缓存"}</Text>
         </View>
-        <View className={styles.line} onClick={() => Toast.info("了科小站 v1.0")}>
+        <View className={styles.line} onClick={() => Nav.to(PATH.USER_ABOUT)}>
           <Text>关于我们</Text>
           <Icon type="arrow-right" size={14} color="#999" />
         </View>
+        {isAdmin && (
+          <View className={styles.line} onClick={() => Nav.to("/pages/plus/manage/index")}>
+            <Text>校园数据与纠错管理</Text>
+            <Icon type="arrow-right" size={14} />
+          </View>
+        )}
         {isAdmin && (
           <View className={styles.line} onClick={() => Nav.to("/pages/plus/info/stats/index")}>
             <Text>数据统计</Text>
@@ -256,6 +266,9 @@ export default function User() {
 
       {/* 反馈区 */}
       <Layout title="反馈" topSpace>
+        <View className={styles.line} onClick={() => report("other", "其他", "校园信息")}>
+          <Text>校园信息纠错</Text><Icon type="edit" size={16} />
+        </View>
         <View
           className={styles.line}
           onClick={() =>

@@ -2,13 +2,13 @@ import { View } from "@tarojs/components";
 import { isArray } from "laser-utils";
 import { type FC, useMemo } from "react";
 
-import { App } from "@/utils/app";
+
 
 import styles from "./index.module.scss";
 
 export const parseBackground = (name: string | string[]) => {
   const str = isArray(name) ? name.join("") : name;
-  const colorList = App.data.colorList;
+  const colorList = ["#165DFF", "#00B42A", "#FF7D00", "#722ED1"];
   const uniqueNum = str.split("").reduce((pre, cur) => pre + cur.charCodeAt(0), 0);
   const background = colorList[uniqueNum % colorList.length];
   return background;

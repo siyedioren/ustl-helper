@@ -1,3 +1,5 @@
+import { backend } from "@/utils/backend";
+import { report, useCampus } from "@/hooks/campus";
 import "./index.scss";
 
 import { Text, View } from "@tarojs/components";
@@ -5,90 +7,24 @@ import Taro, { useLoad } from "@tarojs/taro";
 import { useState } from "react";
 
 import useStore from "@/store";
-import { Cache } from "@/utils/cache";
+
 import { Toast } from "@/utils/toast";
 
-interface LifeItem {
-  name: string;
-  address: string;
-  tags: string[];
-  category: string[];
-  desc?: string;
-  latitude: number;
-  longitude: number;
-  phone?: string;
-  wechat?: string;
-}
+import { type LifeItem } from "@/config/life";
 
 const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲", "运动健身", "洗浴"];
 
-const LIFE_DATA: LifeItem[] = [
-  {
-    name: "万达广场",
-    address: "鞍山市立山区千山中路278号",
-    tags: ["购物", "美食", "电影"],
-    category: ["购物休闲"],
-    desc: "集购物、餐饮、娱乐、休闲于一体的大型商业综合体，距离学校较近。",
-    latitude: 41.107654,
-    longitude: 123.058584,
-  },
-  {
-    name: "大福鲜果",
-    address: "龙源公寓附近",
-    tags: ["水果", "零食"],
-    category: ["美食餐饮"],
-    desc: "主营新鲜水果、进口果切及休闲零食，支持校内配送。",
-    latitude: 41.106282,
-    longitude: 123.061821,
-  },
-  {
-    name: "龙源北门小夜市",
-    address: "龙源公寓北门",
-    tags: ["夜宵", "小吃"],
-    category: ["美食餐饮"],
-    desc: "晚间开放的路边小吃摊聚集地，烧烤、炸串、饮品等种类丰富。",
-    latitude: 41.107820,
-    longitude: 123.064111,
-  },
-  {
-    name: "鞍山市中心医院（铁东院区）",
-    address: "鞍山市铁东区南中华路77号",
-    tags: ["医院", "急诊"],
-    category: ["医疗健康"],
-    desc: "鞍山市综合性三级医院，设有急诊、内科、外科等科室。",
-    latitude: 41.104660,
-    longitude: 122.998305,
-  },
-  {
-    name: "赛斯健身",
-    address: "龙源公寓附近",
-    tags: ["健身", "运动", "洗浴"],
-    category: ["运动健身", "洗浴"],
-    desc: "健身房，支持力量训练、有氧运动等，店内配有风筒、沙发、空调和 WiFi 全屋覆盖，还有台球，会员可在店内免费洗浴，可微信/电话咨询。",
-    latitude: 41.107113,
-    longitude: 123.063200,
-    phone: "15241296246",
-    wechat: "15241296246",
-  },
-];
-
-const CACHE_KEY = "life_data_v2";
 
 export default function LifeIndex() {
   const [active, setActive] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
-  const [lifeData, setLifeData] = useState<LifeItem[]>(LIFE_DATA);
+  const { life: lifeData, byKey } = useCampus();
   const favorites = useStore(state => state.favorites.life);
   const toggleFavorite = useStore(state => state.toggleFavoriteLife);
   const addHistory = useStore(state => state.addHistory);
 
   useLoad(() => {
-    Taro.cloud.callFunction({ name: "userStats", data: { action: "pageView", page: "info/life" } }).catch(() => {});
-    const cached = Cache.get(CACHE_KEY);
-    if (cached) {
-      setLifeData(cached);
-    }
-    Cache.set(CACHE_KEY, LIFE_DATA, 24 * 60);
+    backend.callFunction({ name: "userStats", data: { action: "pageView", page: "info/life" } }).catch(() => {});
   });
 
   const filtered = active === 0 ? lifeData : lifeData.filter(item => item.category.includes(CATEGORIES[active]));
@@ -177,6 +113,8 @@ export default function LifeIndex() {
 
               {isExpanded && (
                 <View className="card-detail">
+                  {byKey.get("life:" + item.name)?.source && <View className="campus-source">来源 · {byKey.get("life:" + item.name)?.source}</View>}
+              <Text className="campus-report" onClick={e => { e.stopPropagation(); report("life", item.name, item.name); }}>地址纠错</Text>
                   {item.desc && (
                     <View className="detail-row">
                       <Text className="detail-label">简介：</Text>
@@ -188,13 +126,13 @@ export default function LifeIndex() {
                     <Text className="detail-value">{item.address}</Text>
                   </View>
                   {item.phone && (
-                    <View className="detail-row" onClick={e => { e.stopPropagation(); Taro.setClipboardData({ data: item.phone }).then(() => Toast.info("电话已复制")); }}>
+                    <View className="detail-row" onClick={e => { e.stopPropagation(); if (item.phone) Taro.setClipboardData({ data: item.phone }).then(() => Toast.info("电话已复制")); }}>
                       <Text className="detail-label">电话：</Text>
                       <Text className="detail-phone">{item.phone}（点击复制）</Text>
                     </View>
                   )}
                   {item.wechat && (
-                    <View className="detail-row" onClick={e => { e.stopPropagation(); Taro.setClipboardData({ data: item.wechat }).then(() => Toast.info("微信已复制")); }}>
+                    <View className="detail-row" onClick={e => { e.stopPropagation(); if (item.wechat) Taro.setClipboardData({ data: item.wechat }).then(() => Toast.info("微信已复制")); }}>
                       <Text className="detail-label">微信：</Text>
                       <Text className="detail-phone">{item.wechat}（点击复制）</Text>
                     </View>

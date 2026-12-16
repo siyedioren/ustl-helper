@@ -1,3 +1,4 @@
+import { report, useCampus } from "@/hooks/campus";
 import "./index.scss";
 
 import { Button, View } from "@tarojs/components";
@@ -7,12 +8,15 @@ import React from "react";
 import { Layout } from "@/components/layout";
 
 import { BUILDINGS, categoryColor, categoryLabel } from "../../constant";
-import { BUILDINGS as MAP_BUILDINGS } from "../../../map/constant";
+
 import styles from "./index.module.scss";
 
 export default function GuideDetail() {
   const { id } = Taro.useRouter().params;
-  const building = BUILDINGS.find(b => String(b.id) === id);
+  const { buildings } = useCampus();
+  const mapBuilding = buildings.find(b => String(b.id) === id);
+  const info = BUILDINGS.find(b => String(b.id) === id);
+  const building = info && mapBuilding && { ...info, name: mapBuilding.name };
 
   if (!building) {
     return (
@@ -24,10 +28,10 @@ export default function GuideDetail() {
 
   const onNavigate = () => {
     // 导览坐标是为了贴合卫星图校准过的，跳转到真实地图应使用地图页的 GPS 坐标
-    const mapBuilding = MAP_BUILDINGS.find(b => String(b.id) === id);
+    if (!mapBuilding) return;
     Taro.openLocation({
-      latitude: mapBuilding ? mapBuilding.latitude : building.latitude,
-      longitude: mapBuilding ? mapBuilding.longitude : building.longitude,
+      latitude: mapBuilding.latitude,
+      longitude: mapBuilding.longitude,
       name: building.name,
       address: building.description,
     });
@@ -56,6 +60,7 @@ export default function GuideDetail() {
       </Layout>
 
       <Layout title="位置导航" topSpace>
+        <View className="campus-report" onClick={() => report("map", String(building.id), building.name)}>位置纠错</View>
         <Button className={styles.navBtn} type="primary" onClick={onNavigate}>
           在地图中打开
         </Button>
@@ -67,5 +72,5 @@ export default function GuideDetail() {
 
 GuideDetail.onShareAppMessage = () => ({
   title: "了科校园导览",
-  path: `/pages/func/campus/guide/pages/detail/index?id=${Taro.useRouter().params.id}`,
+  path: `/pages/func/campus/guide/pages/detail/index?id=${Taro.getCurrentInstance().router?.params.id}`,
 });

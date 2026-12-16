@@ -1,3 +1,5 @@
+import { backend } from "../../utils/backend";
+import Taro from "@tarojs/taro";
 export type FutureWeather = {
   date: string;
   sky: string;
@@ -65,32 +67,14 @@ export const skyEmoji = (sky: string, isDay: boolean) => {
   return isDay ? dayMap[sky] || "🌤️" : nightMap[sky] || "🌑";
 };
 
-const LAT = 41.10392;
-const LON = 123.06207;
-
-const fallback: WeatherType = {
-  sky: "晴",
-  temp: 20,
-  min: 15,
-  max: 25,
-  feelsLike: 20,
-  humidity: 50,
-  windDir: "南风",
-  windScale: "2级",
-  isDay: true,
-  precipitation: 0,
-  rainProb: 0,
-  future: Array(7).fill({ date: "--", sky: "晴", max: 20, min: 15 }),
-};
-
 /** 本地缓存 Key */
-const WEATHER_CACHE_KEY = "WEATHER_CACHE_V3";
+const WEATHER_CACHE_KEY = "WEATHER_CACHE_V4";
 const CACHE_MS = 60 * 1000; // 本地缓存 1 分钟
 
 /** 读取本地缓存 */
 const readCache = (): WeatherType | null => {
   try {
-    const raw = wx.getStorageSync(WEATHER_CACHE_KEY);
+    const raw = Taro.getStorageSync(WEATHER_CACHE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw);
     if (Date.now() - data.ts < CACHE_MS) return data.payload;
@@ -101,29 +85,22 @@ const readCache = (): WeatherType | null => {
 /** 写入本地缓存 */
 const writeCache = (payload: WeatherType) => {
   try {
-    wx.setStorageSync(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), payload }));
+    Taro.setStorageSync(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), payload }));
   } catch { /* ignore */ }
 };
 
-/** 调用云函数获取天气（进入页面只请求一次，失败时回退到缓存或 fallback） */
-export const requestWeatherData = (): Promise<WeatherType> => {
-  return new Promise(resolve => {
-    wx.cloud.callFunction({
-      name: "weather",
-      success: res => {
-        const result = res.result as any;
-        if (result && result.code === 0 && result.data) {
-          writeCache(result.data);
-          resolve(result.data as WeatherType);
-        } else {
-          const cached = readCache();
-          resolve(cached || fallback);
-        }
-      },
-      fail: () => {
-        const cached = readCache();
-        resolve(cached || fallback);
-      },
-    });
-  });
-};
+export async function requestWeatherData(): Promise<WeatherType | null> {
+  const cached = readCache();
+  if (cached) return cached;
+  try {
+    const { result } = await backend.callFunction({ name: "weather" });
+    const response = result as { code: number; data?: WeatherType; fallback?: boolean };
+    if (response?.code === 0 && !response.fallback && response.data && Array.isArray(response.data.future)) {
+      writeCache(response.data);
+      return response.data;
+    }
+  } catch {
+    // 无可用数据时由页面提示重试
+  }
+  return null;
+}

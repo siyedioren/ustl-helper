@@ -1,9 +1,4 @@
-const pad2 = (n: number) => String(n).padStart(2, "0");
-const d = new Date();
-
 export const WEEK_HEADER = ["周", "一", "二", "三", "四", "五", "六", "日"];
-export const TODAY = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-
 export const CALENDAR_TYPE: Record<string, string> = {
   "-1": "周次",
   "0": "--",

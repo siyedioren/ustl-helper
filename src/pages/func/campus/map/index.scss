@@ -1,0 +1,14 @@
+.campus-map { color: #183e35; padding: 2px; }
+.map-query, .map-links, .map-row, .map-tabs { display: flex; justify-content: space-between; align-items: center; }
+.map-query, .map-row, .map-focus { background: white; padding: 12px 15px; border-radius: 14px; margin-bottom: 6px; }
+.map-query input { flex: 1; }
+.map-query text, .map-links, .map-row text { color: #086654; font-weight: 600; }
+.map-tabs { margin: 10px 0; font-size: 13px; }
+.map-tabs text { padding: 7px 6px; border-radius: 9px; }
+.map-tabs .chosen { background: #0c705b; color: white; }
+.map-stage { width: 100%; height: 33vh; border-radius: 15px; }
+.map-links text { padding: 12px 6px; font-size: 13px; }
+.map-row text { padding: 8px; flex-shrink: 0; margin-left: 8px; }
+.map-type, .map-note { color: #5d706a; font-size: 12px; }
+.map-note { margin: 10px 4px; }
+.map-focus { background: #daf2e9; font-weight: 600; padding-bottom: 0; }

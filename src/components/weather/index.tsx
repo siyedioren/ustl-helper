@@ -2,7 +2,7 @@ import { Text, View } from "@tarojs/components";
 import { cs } from "laser-utils";
 import { type FC, useEffect, useState } from "react";
 
-import useStore from "@/store";
+
 import { Toast } from "@/utils/toast";
 
 import { Divider } from "../divider";
@@ -19,8 +19,7 @@ export const Weather: FC<{
   const [rainAlert, setRainAlert] = useState<string>("");
   const [future, setFuture] = useState<string[]>([]);
 
-  const cachedWeather = useStore((state) => state.cache.weather);
-  const setWeatherCache = useStore((state) => state.setWeather);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
 
   const applyData = (res: WeatherType) => {
     setSky(res.sky);
@@ -37,22 +36,19 @@ export const Weather: FC<{
   };
 
   const loadWeather = () => {
-    // 优先从 store 读取（首页聚合接口可能已写入）
-    if (cachedWeather) {
-      applyData(cachedWeather);
-    }
-
+    setStatus("loading");
     requestWeatherData().then(res => {
-      if (res) {
-        applyData(res);
-        setWeatherCache(res);
-      }
+      if (res) applyData(res);
+      setStatus(res ? "ready" : "error");
     });
   };
 
   useEffect(() => {
     loadWeather();
   }, []);
+
+  if (status === "loading") return <View>正在获取天气…</View>;
+  if (status === "error") return <View onClick={loadWeather}>天气暂不可用，点击重试</View>;
 
   return (
     <View className={cs(props.className)}>

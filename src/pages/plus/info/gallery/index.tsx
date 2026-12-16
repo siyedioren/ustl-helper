@@ -1,3 +1,4 @@
+import { backend } from "@/utils/backend";
 import "./index.scss";
 
 import { Button, Image, Input, Text, Textarea, View } from "@tarojs/components";
@@ -30,7 +31,7 @@ export default function GalleryIndex() {
   const fetchPhotos = (skip = 0) => {
     if (loading) return;
     setLoading(true);
-    Taro.cloud
+    backend
       .callFunction({ name: "photoManage", data: { action: "listApproved", skip, limit: 12 } })
       .then((res: any) => {
         const result = res.result;
@@ -49,9 +50,9 @@ export default function GalleryIndex() {
   };
 
   useLoad(() => {
-    Taro.cloud.callFunction({ name: "userStats", data: { action: "pageView", page: "info/gallery" } }).catch(() => {});
+    backend.callFunction({ name: "userStats", data: { action: "pageView", page: "info/gallery" } }).catch(() => {});
     fetchPhotos(0);
-    Taro.cloud.callFunction({ name: "checkAdmin" })
+    backend.callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.isAdmin) setIsAdmin(true);
       })
@@ -98,10 +99,10 @@ export default function GalleryIndex() {
     }
     setSubmitting(true);
     const cloudPath = `photos/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.jpg`;
-    Taro.cloud
+    backend
       .uploadFile({ cloudPath, filePath: tempImage })
       .then((uploadRes: any) => {
-        return Taro.cloud.callFunction({
+        return backend.callFunction({
           name: "photoManage",
           data: {
             action: "submit",

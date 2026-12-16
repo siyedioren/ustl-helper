@@ -1,3 +1,4 @@
+import { useCampus } from "@/hooks/campus";
 import { Button, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import React, { useMemo } from "react";
@@ -8,6 +9,7 @@ import { BUILDINGS, BUS_SCHEDULE } from "../../constant";
 import styles from "./index.module.scss";
 
 export default function GuideBusDetail() {
+  const { buildings } = useCampus();
   const { line } = Taro.useRouter().params;
   const lineName = line || "";
 
@@ -23,7 +25,8 @@ export default function GuideBusDetail() {
   const onOpenMap = () => {
     if (schedules.length === 0) return;
     const firstStop = schedules[0].route[0];
-    const building = findBuildingByStop(firstStop);
+    const stop = findBuildingByStop(firstStop);
+    const building = buildings.find(b => b.id === stop?.id);
     if (building) {
       Taro.openLocation({
         latitude: building.latitude,

@@ -1,0 +1,17 @@
+[Unit]
+Description=USTL private TLS endpoint
+After=ustl-helper.service
+[Service]
+DynamicUser=yes
+RuntimeDirectory=ustl-edge
+WorkingDirectory=/opt/ustl-helper/edge
+LoadCredential=chain:/etc/ustl-tls/live/ustl.fwyl.asia/fullchain.pem
+LoadCredential=key:/etc/ustl-tls/live/ustl.fwyl.asia/privkey.pem
+ExecStart=/opt/ustl-helper/edge/nginx/usr/sbin/nginx -p /run/ustl-edge/ -c /opt/ustl-helper/ustl-edge.conf -g "daemon off;"
+ProtectHome=yes
+ProtectSystem=strict
+NoNewPrivileges=yes
+PrivateTmp=yes
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target

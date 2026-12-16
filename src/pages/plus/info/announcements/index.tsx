@@ -1,5 +1,6 @@
+import { backend } from "@/utils/backend";
 import { Text, View } from "@tarojs/components";
-import Taro, { useLoad } from "@tarojs/taro";
+import { useLoad } from "@tarojs/taro";
 import { useState } from "react";
 
 import { Nav } from "@/utils/nav";
@@ -8,6 +9,7 @@ import { Toast } from "@/utils/toast";
 import "./index.scss";
 
 interface Announcement {
+  _id?: string;
   title: string;
   source: string;
   category: string;
@@ -38,7 +40,7 @@ export default function AnnouncementsIndex() {
 
   const fetchList = (category: string) => {
     setLoading(true);
-    Taro.cloud.callFunction({ name: "newsFetch", data: { type: "announcement", category, skip: 0, limit: 50 } })
+    backend.callFunction({ name: "newsFetch", data: { type: "announcement", category, skip: 0, limit: 50 } })
       .then((res: any) => {
         const result = res.result;
         if (result && result.code === 0 && Array.isArray(result.data)) {
@@ -52,9 +54,9 @@ export default function AnnouncementsIndex() {
   };
 
   useLoad(() => {
-    Taro.cloud.callFunction({ name: "userStats", data: { action: "pageView", page: "info/announcements" } }).catch(() => {});
+    backend.callFunction({ name: "userStats", data: { action: "pageView", page: "info/announcements" } }).catch(() => {});
     fetchList("全部");
-    Taro.cloud.callFunction({ name: "checkAdmin" })
+    backend.callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.isAdmin) setIsAdmin(true);
       })

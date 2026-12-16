@@ -1,7 +1,8 @@
+import { backend } from "@/utils/backend";
 import "./index.scss";
 
 import { Button, Image, Text, View } from "@tarojs/components";
-import Taro, { useLoad } from "@tarojs/taro";
+import { useLoad } from "@tarojs/taro";
 import { useState } from "react";
 
 import { Toast } from "@/utils/toast";
@@ -22,7 +23,7 @@ export default function GalleryAdmin() {
   const [approved, setApproved] = useState<Photo[]>([]);
 
   useLoad(() => {
-    Taro.cloud
+    backend
       .callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.isAdmin) {
@@ -42,8 +43,8 @@ export default function GalleryAdmin() {
   const fetchData = () => {
     setLoading(true);
     Promise.all([
-      Taro.cloud.callFunction({ name: "photoManage", data: { action: "listPending", limit: 50 } }),
-      Taro.cloud.callFunction({ name: "photoManage", data: { action: "listApproved", limit: 50 } }),
+      backend.callFunction({ name: "photoManage", data: { action: "listPending", limit: 50 } }),
+      backend.callFunction({ name: "photoManage", data: { action: "listApproved", limit: 50 } }),
     ])
       .then(([pendingRes, approvedRes]: any) => {
         if (pendingRes.result && pendingRes.result.code === 0) {
@@ -58,7 +59,7 @@ export default function GalleryAdmin() {
   };
 
   const callAction = (action: string, data: any, refresh = true) => {
-    Taro.cloud
+    backend
       .callFunction({ name: "photoManage", data: { action, ...data } })
       .then((res: any) => {
         if (res.result && res.result.code === 0) {

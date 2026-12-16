@@ -8,4 +8,6 @@ export const PATH = {
   CALENDAR: "/pages/func/campus/calendar/index",
   FRESHMAN: "/pages/func/campus/freshman/index",
   FRESHMAN_DETAIL: "/pages/func/campus/freshman/pages/detail/index",
+  USER: "/pages/user/index/index",
+  USER_ABOUT: "/pages/user/about/index",
 };

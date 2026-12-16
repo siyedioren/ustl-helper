@@ -1,5 +1,6 @@
+import { backend } from "@/utils/backend";
 import { View, Text } from '@tarojs/components'
-import Taro, { useLoad } from '@tarojs/taro'
+import { useLoad } from '@tarojs/taro'
 import { useState } from 'react'
 
 import { Toast } from '@/utils/toast'
@@ -37,7 +38,7 @@ export default function CountdownPage() {
   const fetchExams = () => {
     setLoading(true)
     setError(false)
-    Taro.cloud.callFunction({ name: 'getExams' })
+    backend.callFunction({ name: 'getExams' })
       .then((res: any) => {
         const result = res.result
         if (result && result.code === 0 && Array.isArray(result.data)) {
@@ -54,7 +55,7 @@ export default function CountdownPage() {
   }
 
   useLoad(() => {
-    Taro.cloud.callFunction({ name: "userStats", data: { action: "pageView", page: "tools/countdown" } }).catch(() => {});
+    backend.callFunction({ name: "userStats", data: { action: "pageView", page: "tools/countdown" } }).catch(() => {});
     fetchExams()
   })
 
