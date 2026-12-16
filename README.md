@@ -161,7 +161,7 @@ python3 -m venv .venv
 python3 -m unittest -v test_backup test_migrations test_import_exams test_catalog
 ```
 
-> 依赖文件与版本：`server/requirements.lock` 现带 SHA-256 hash（20 个版本与之前一致，新环境请用 `pip install --require-hashes -r requirements.lock` 安装）；本地被忽略的 `server/.venv` 仍有少量版本差异，上线前按 lock 重建。pip-audit 对 `pillow 12.3.0` 报 42 条已知漏洞（修复版 13.0.0 需 Python≥3.11，服务器 Python 3.10.12 暂无法升级），详见 [依赖审计](docs/依赖审计.md)。
+> 依赖文件与版本：`server/requirements.lock` 现为 19 个包、257 条 SHA-256 hash，要求 **Python ≥ 3.11**（`pillow==13.0.0` 修复 12.3.0 的 42 条已知漏洞；其余 18 个版本不变），新环境请用 `pip install --require-hashes -r requirements.lock` 安装；服务器已使用独立 Python 3.12.16 运行时 + venv 部署并通过 pip check、72 项后端测试与 pip-audit 无漏洞检查（系统 `/usr/bin/python3` 未改）。本地被忽略的 `server/.venv` 为 Python 3.14，版本与 lock 略有差异。详见 [依赖审计](docs/依赖审计.md)。
 >
 > 本地复跑结果（第二轮整合后工作区）：`npx tsc --noEmit` 通过；`npx jest --runInBand` 5 个测试套件 36 项通过；`server/.venv` 下 `python -m unittest test_api test_backup test_migrations test_import_exams test_catalog` 86 项全部通过（`test_api` 31、`test_backup` 21、`test_migrations` 13、`test_import_exams` 12、`test_catalog` 9）；系统 `python3` 四项标准库测试 55 项通过；按 `requirements.lock` 新建 venv 后 `test_api` 31 项通过。完整 `taro build` 本地未完成（主机可用内存不足被 OOM Kill，见 [构建与依赖](docs/构建与依赖.md)），线上与真机项未验证，详见 [上线检查清单](docs/上线检查清单.md)。
 >
