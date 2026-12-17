@@ -2,13 +2,21 @@
 
 ## 2.0.1
 
-### 变更
-- 后端迁移至自建 FastAPI + SQLite（独立 Python 3.12.16 运行时，Pillow 13.0.0），支持数据库版本迁移、备份恢复、在线管理与信息纠错；
-- 新增 443 SNI 前端代理与真实 IP 限流，补充安全响应头、管理接口鉴权与上传安全（avatar 配额/替换清理、PANEL_KEY 弱值告警）；
-- 统一小程序 AppID，清理遗留管理员 OpenID，补全测试与部署文档。
+### 主要变更
+- **后端迁移**：由微信云开发迁移至自建 FastAPI + SQLite 后端（`server/`），支持管理员后台、纠错审核、照片投稿/头像管理、公告、访问统计、天气与考试数据接口；补充数据库 schema 迁移（`PRAGMA user_version`）、每日一致性备份与恢复演练。
+- **前端与构建**：Taro 3.6.19 + React 17 + TypeScript 5.1 + Zustand；`TARO_APP_API_BASE` 支持通过环境文件/构建命令注入并在生产/预览环境校验 HTTPS；新增 GitHub Actions 工作流 [`.github/workflows/taro-build.yml`](.github/workflows/taro-build.yml)，自动构建微信小程序产物并校验 AppID/API 地址后上传 artifact。
+- **依赖与安全修复**：`server/requirements.lock` 使用带 SHA-256 hash 的锁定版本（要求 Python ≥ 3.11），服务器切换至独立 CPython 3.12.16 运行时并升级 `pillow==13.0.0`，修复 `pillow==12.3.0` 的已知漏洞；新增 HTTPS/SNI 入口与安全响应头、管理接口鉴权与限流、`PANEL_KEY` 弱值告警、头像每日配额/替换清理、管理员删除头像能力，并清理旧云函数中的真实管理员 OpenID（历史提交未改写）。
+- **文档与运维**：补充部署/HTTPS、上线检查清单、依赖审计、构建与依赖、数据库迁移、备份与恢复、安全审查、配置清理、校园数据维护与历史决策文档；提供部署预检脚本 `server/deploy.sh`（`--check` 只读模式）与恢复演练脚本。
 
-### 修复
-- 修复图片上传配额并发、422 校验信息泄露与公告分类缺失等安全问题。
+### 验证范围（已记录）
+- 本地：`npx tsc --noEmit` 通过；Jest 5 个套件 36 项通过；后端测试在临时 SQLite 上运行通过（含 API、备份、迁移、考试导入、名录导出）。
+- 线上：后端 `/health`、核心接口（含考试种子数据返回）与未登录管理接口 403、主站 200 已做过线上验证；Pillow 13.0.0 + 独立 Python 3.12.16 切换后验证通过；证书续期 `certbot renew --dry-run` 通过；GitHub Actions Taro 构建成功并生成 `ustl-helper-dist` artifact。
+- 详见 [上线变更记录](docs/上线变更记录.md)、[依赖审计](docs/依赖审计.md) 与 [构建与依赖](docs/构建与依赖.md)。
+
+### 已知未完成项
+- 微信侧：`WX_SECRET`（AppSecret）尚未配置，真机微信登录/业务验收、微信公众平台合法域名配置与小程序上传/审核/发布仍待管理员本人。
+- 数据与合规：校历新学期/基础名录扩充是否发布、历史微信云数据迁移、ICP 备案状态核对与是否开放 80 端口、历史旧管理员 OpenID 处置、异地备份目标与凭据等仍待负责人决定。
+- 本地低内存环境不建议直接完整构建，请使用 GitHub Actions 或资源充足环境；微信开发者工具预览/上传与真机联调仍需管理员完成。
 
 ## 1.0.2
 
