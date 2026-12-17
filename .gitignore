@@ -32,3 +32,9 @@ src/config/cloud.local.ts
 error/
 *.log
 markers_output*.txt
+# Local WeChat devtools settings
+project.private.config.json
+# Generated marker intermediates
+markers_excel.txt
+# Build/cache artifacts
+.swc/

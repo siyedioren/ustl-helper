@@ -2,7 +2,7 @@
   "name": "ustl-helper",
   "version": "2.0.1",
   "private": true,
-  "description": "了科小站",
+  "description": "了科小站：基于 Taro + FastAPI + SQLite 的辽宁科技大学校园助手微信小程序。",
   "templateInfo": {
     "name": "default",
     "typescript": true,
