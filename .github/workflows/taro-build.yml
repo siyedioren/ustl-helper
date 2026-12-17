@@ -1,0 +1,85 @@
+name: Taro WeApp Build
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: taro-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-weapp:
+    name: Build Taro weapp dist
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "1"
+      TARO_APP_API_BASE: https://ustl.fwyl.asia
+      NODE_OPTIONS: --max-old-space-size=4096
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+          cache: npm
+
+      # 仓库 peer 冲突：react@17 与 @tarojs/test-utils-react 声明的 peer react@^18 冲突，
+      # docs/构建与依赖.md 明确使用 --legacy-peer-deps，这里沿用同一方式。
+      - name: Install dependencies from lockfile
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Build Taro weapp
+        run: npx taro build --type weapp
+
+      - name: Verify dist artifacts, AppID and API base
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/app.js
+          test -f dist/app.json
+          test -f dist/project.config.json
+          node - <<'NODE'
+          const fs = require('fs');
+          const cfg = JSON.parse(fs.readFileSync('dist/project.config.json', 'utf8'));
+          if (cfg.appid !== 'wxe9892702f2a9a5a8') {
+            console.error(`dist/project.config.json appid mismatch: ${cfg.appid}`);
+            process.exit(1);
+          }
+          console.log(`dist/project.config.json appid=${cfg.appid} miniprogramRoot=${cfg.miniprogramRoot}`);
+          const appJson = JSON.parse(fs.readFileSync('dist/app.json', 'utf8'));
+          if (!Array.isArray(appJson.pages) || appJson.pages.length === 0) {
+            console.error('dist/app.json pages missing');
+            process.exit(1);
+          }
+          console.log(`dist/app.json pages=${appJson.pages.length} subPackages=${(appJson.subPackages || []).length}`);
+          NODE
+          if ! grep -R -q 'https://ustl.fwyl.asia' dist; then
+            echo 'missing production API base https://ustl.fwyl.asia in dist' >&2
+            exit 1
+          fi
+          if grep -R -nE 'localhost|127\.0\.0\.1|api\.example\.com|http://ustl\.fwyl\.asia' dist; then
+            echo 'forbidden local/error API host literal found in dist' >&2
+            exit 1
+          fi
+          echo "production API host check: https://ustl.fwyl.asia present; no localhost/127.0.0.1/api.example.com"
+          echo "node=$(node -v) npm=$(npm -v)"
+          echo "dist files=$(find dist -type f | wc -l)"
+          sha256sum dist/app.js dist/app.json dist/app.wxss dist/project.config.json
+
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ustl-helper-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
