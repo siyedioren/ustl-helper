@@ -1,7 +1,7 @@
 # 了科小站 · ICP 备案状态与 80 端口现状只读核查
 
 > **核查日期/时间**：2026-12-17 09:49–09:53 CST（UTC+08:00）
-> **核查环境**：本地主机 `hajimi-Bellator-N176`（Ubuntu，工作目录 `/home/hajimi/moring flower/ustl-helper`），通过本地网络与公开信息查询；**未 SSH 登录 ECS，未修改任何服务器、防火墙、监听、Nginx、DNS 或代码/配置，未执行 git commit，未读取或导出任何私钥/密钥**。
+> **核查环境**：本地主机 `hajimi-Bellator-N176`（Ubuntu，工作目录 `/home/hajimi/moring flower/ustl-helper`），通过本地网络与公开信息查询；随后主会话通过本机 workbench CLI 在 ECS 上执行只读命令以补齐 80 端口监听/防火墙与主站证书续期方式证据（不修改任何配置）。**未修改服务器、防火墙、监听、Nginx、DNS 或代码/配置；未读取或导出任何私钥/密钥。**
 > **核查对象**：`fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia`，ECS 公网 IP `47.115.231.38`。
 > **关联文档**：[上线检查清单](上线检查清单.md)（A 项、B 项、C 项、第 6 项）、[上线变更记录](上线变更记录.md)（第 4、7、8 节）、[部署与HTTPS接入](部署与HTTPS接入.md)（第 1、3、6 项）。
 
@@ -10,7 +10,7 @@
 | 项目 | 本轮实测结果 | 结论/状态 |
 |---|---|---|
 | DNS A 记录 | `fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia` 在权威 NS `dns27.hichina.com`、`@8.8.8.8`、`@223.5.5.5` 和系统解析均返回 `47.115.231.38` | 解析一致、生效；未配置 AAAA/CAA/CNAME/TXT |
-| 公网 80 端口 | 本地直连 `curl` 在请求发出约 5.0 秒后收到空响应（exit 52，HTTP `000`）；经本地 HTTP 代理返回 `502`；公共检查节点（意大利/荷兰/波兰/加拿大/西班牙）均 `Connection timed out` | **公网 80 当前不可用**；但无法仅凭本地/外部探测区分“ECS 安全组或主机防火墙丢弃”与“主机无 80 监听/拒绝”，需服务器只读检查确认原因 |
+| 公网 80 端口 | 本地直连 `curl` 在请求发出约 5.0 秒后收到空响应（exit 52，HTTP `000`）；经本地 HTTP 代理返回 `502`；公共检查节点（意大利/荷兰/波兰/加拿大/西班牙）均 `Connection timed out`；ECS 只读检查：仅监听 443/8443/18443/18081，**无 80 监听**，`iptables -S` INPUT ACCEPT、`ufw` inactive、`nft` 无规则输出 | **公网 80 当前不可用**；主机侧无 80 监听且本机防火墙未拦截，外部连接超时表明阿里云 ECS 安全组（或上游网络）未放行 TCP 80 的可能性最大，需在阿里云控制台确认安全组入方向规则 |
 | 443 端口与主站 | `https://fwyl.asia/`、`https://www.fwyl.asia/`、`https://ustl.fwyl.asia/health` 连续 3 轮均返回 `200`；外部节点对 ustl 443 也返回 `200` | 443 正常，主站未受影响 |
 | TLS 证书 | `fwyl.asia` 证书 SAN 覆盖 `fwyl.asia`、`www.fwyl.asia`，到期 `2027-02-09`；`ustl.fwyl.asia` 证书到期 `2027-03-16`；两者均 `Verify return code: 0 (ok)` | 证书与 SNI 匹配正常；未导出私钥 |
 | ICP 备案 | 工信部备案系统首页返回 HTTP `521` 与 JS 反爬挑战，当前环境无法查询；仓库、可抓取主页和公开搜索均未发现备案号 | **无法从当前环境核验备案状态**；备案号、主体、接入商、有效性均未知，需负责人本人在工信部系统/接入商侧确认 |
@@ -225,8 +225,8 @@ timeout 20 curl --noproxy '*' -sS --connect-timeout 8 --max-time 15 \
 
 1. `fwyl.asia`（以及子域 `ustl.fwyl.asia`）是否存在有效 ICP 备案、备案号、备案主体名称/性质、接入商、审核日期与当前状态（正常/取消/注销/空壳等）。
 2. `.asia` 后缀在当前备案与微信小程序域名审核中的具体要求/限制（需以工信部备案系统、接入商和微信公众平台实际反馈为准）。
-3. 公网 80 不可达的具体原因：ECS 安全组未放行 80、主机防火墙丢弃、无 80 监听，还是监听只接受特定 Host/协议后无响应。
-4. 主站 `fwyl.asia` 现有证书续期使用的验证方式：仓库只确认存在 03:00 root certbot 任务和 `/etc/letsencrypt` 证书路径，未读取 `/etc/letsencrypt/renewal/fwyl.asia.conf`，因此无法确认是否依赖 80 端口（HTTP-01）；`ustl.fwyl.asia` 文档记录为 `dns-aliyun` 方式，不依赖 80。
+3. 阿里云 ECS 安全组（或上游网络）是否放行了 TCP 80：ECS 内只读已确认无 80 监听、`iptables`/`ufw` 未拦截，具体安全组入方向规则需在阿里云控制台确认；无法从 ECS 内部直接证明安全组规则。
+4. 主站 `fwyl.asia` 的续期触发机制：已在 ECS 只读确认 `/etc/letsencrypt/renewal/fwyl.asia.conf` 的 `authenticator = dns-aliyun`（不依赖 80 端口），但未发现独立的 certbot systemd timer/cron 任务；其实际触发/续期方式仍需主人确认。
 5. 微信公众平台当前是否已配置合法域名，以及平台侧对备案状态的校验结果。
 6. 第一次直连测试中两次 6 秒瞬时超时的原因（本地 Clash 链路波动或远端瞬时限流/拥塞）。
 
@@ -240,7 +240,7 @@ timeout 20 curl --noproxy '*' -sS --connect-timeout 8 --max-time 15 \
 
 ### 7.2 80 端口不可达的影响
 
-- **证书续期**：`ustl.fwyl.asia` 的续期记录为 `dns-aliyun` DNS-01 方式（见 [部署与HTTPS接入](部署与HTTPS接入.md) 第 1、4 节），**不依赖 80 端口**；主站 `fwyl.asia` 的续期方式未确认，若主站使用 HTTP-01 则需要 80 端口（或需改为 DNS-01/其他方式），这是当前最需要核实的续期风险点。
+- **证书续期**：`ustl.fwyl.asia` 与主站 `fwyl.asia` 的续期配置均为 `authenticator = dns-aliyun` DNS-01 方式（ECS 只读确认 `/etc/letsencrypt/renewal/fwyl.asia.conf` 与 `/etc/ustl-tls/renewal/ustl.fwyl.asia.conf`），**均不依赖 80 端口**；主站续期的实际触发机制（未发现独立 certbot timer/cron）仍需确认，但 80 不可达不是续期阻塞。
 - **微信合法域名/校验**：合法域名配置通常使用 HTTPS；80 关闭本身未必阻止微信域名配置，但若后续任何平台校验、域名归属验证要求纯 HTTP 访问，可能失败。
 - **用户访问与 SEO**：用户手动输入 `http://` 或旧链接时，当前不会得到 301/302 跳转到 HTTPS，而是约 5 秒后连接失败/空响应，影响体验和搜索引擎抓取（搜索引擎对未备案/80 不可达站点也较不友好）。
 - **主站不受影响的现状**：443 与主站 8443 目前正常；80 端口若将来要开放，必须作为独立变更处理，不能改动现有 443 SNI 分流与主站服务。
@@ -249,25 +249,34 @@ timeout 20 curl --noproxy '*' -sS --connect-timeout 8 --max-time 15 \
 
 1. **工信部备案人工核验（必须）**：由负责人本人打开 <https://beian.miit.gov.cn/>，在“ICP备案查询”中分别核对 `fwyl.asia`（并确认 `ustl.fwyl.asia` 子域是否随主域备案覆盖）的：备案号、主体名称、主体性质、网站/APP 备案信息、接入商、审核通过时间、当前状态；同时可在阿里云备案控制台核对本账号下的备案与接入信息，并保存截图/记录归档。
 2. **域名取舍决定**：确认备案有效后决定继续使用 `ustl.fwyl.asia`；若备案缺失/异常，决定是否改用已备案域名，并明确由此产生的证书、DNS、`USTL_URL`、Nginx `server_name`、微信域名配置变更范围。
-3. **是否需要 80 端口**：决定是否仅保持 HTTPS-only（当前状态，无需 80），还是需要 80 做 HTTP→HTTPS 跳转、平台验证或用户便利。若需要，授权在维护窗口实施最小变更。
-4. **确认主站证书续期方式**：管理员在 ECS 只读查看 `/etc/letsencrypt/renewal/fwyl.asia.conf` 的 `authenticator`/`webroot_path` 等公开配置项（不要输出任何凭据/密钥），确认不依赖 80 端口；如依赖，再决定是否调整续期方式或今后开放 80。
+3. **是否需要 80 端口**：决定是否仅保持 HTTPS-only（当前状态，无需 80），还是需要 80 做 HTTP→HTTPS 跳转、平台验证或用户便利。若需要，授权在维护窗口实施最小变更（包含阿里云安全组放行 TCP 80 与 ustl-front 独立 80 server 块）。
+4. **确认主站证书续期触发机制**：ECS 只读确认主站证书配置 `authenticator = dns-aliyun`（不依赖 80 端口），但未发现独立 certbot systemd timer/cron；请主人确认其实际自动续期机制或安排观察。
 5. **微信公众平台侧确认**：备案确认通过后，由小程序管理员在公众平台确认并要求提交 `https://ustl.fwyl.asia` 合法域名，记录平台审核结果。
 
-### 7.4 建议的只读核实命令（供管理员在 ECS/控制台执行，本轮未执行）
+### 7.4 ECS 只读核实结果（本轮已通过 workbench CLI 执行）与剩余控制台检查
+
+2026-12-17 约 09:56 CST 在 ECS 上执行的只读命令（未修改任何配置）：
 
 ```bash
-# ECS 上只读确认 80/443 等监听状态（不修改任何配置）
-sudo ss -ltnp | grep -E ':(80|443|8443|18443|18081)\b'
+ss -ltnp | grep -E ':(80|443|8443|18443|18081)\b'
+# 结果：仅 0.0.0.0:443 (nginx ustl-front)、0.0.0.0:8443 (sunrun-saas python)、
+#       127.0.0.1:18443 (nginx ustl-edge)、127.0.0.1:18081 (uvicorn)；无 :80 监听。
 
-# ECS 上只读确认本机防火墙规则是否丢弃/拒绝 80（按实际防火墙工具择一）
-sudo nft list ruleset
-sudo iptables -S
+iptables -S                 # -P INPUT ACCEPT / FORWARD ACCEPT / OUTPUT ACCEPT，无额外拦截规则
+ufw status verbose          # Status: inactive
+nft list ruleset            # 无规则输出
+grep -E '^(authenticator|installer|server)' /etc/letsencrypt/renewal/fwyl.asia.conf
+# 结果：authenticator = dns-aliyun；server = https://acme-v02.api.letsencrypt.org/directory
+# （/etc/ustl-tls/renewal/ustl.fwyl.asia.conf 也为 dns-aliyun）
+systemctl list-timers --all | grep -iE 'certbot|renew'   # 仅 ustl-renew.timer；无独立主站 certbot timer
+ls /etc/cron.d; grep -rn certbot /etc/cron.d /etc/crontab  # 未见主站 certbot 定时任务
+```
 
-# ECS 上只读确认主站证书续期方式（只看配置项，不打印密钥或目录内容）
-sudo grep -E '^(authenticator|installer|webroot_path)\s*=' /etc/letsencrypt/renewal/fwyl.asia.conf
-sudo grep -E '^(authenticator|installer)\s*=' /etc/ustl-tls/renewal/ustl.fwyl.asia.conf
+结论：主机侧**无 80 监听**且本机防火墙未拦截；公网 80 超时的最可能原因是**阿里云 ECS 安全组/上游未放行 TCP 80**。剩余需在阿里云控制台确认（本轮无法从 ECS 内部读取安全组规则）：
 
-# 阿里云控制台：查看 ECS 实例 i-f8zgiuavy48dnavkeba8 的安全组入方向规则是否放行 TCP 80
+```text
+阿里云控制台 → ECS 实例 i-f8zgiuavy48dnavkeba8 → 安全组 → 入方向规则：
+确认是否放行 TCP 80；若不放行，则当前公网 80 超时与配置一致，保持 HTTPS-only 即可。
 ```
 
 ### 7.5 最小后续操作建议（仅建议，本轮不执行）
@@ -284,6 +293,6 @@ sudo grep -E '^(authenticator|installer)\s*=' /etc/ustl-tls/renewal/ustl.fwyl.as
 
 ## 8. 本轮边界声明与仓库状态
 
-- **本轮未做任何配置修改**：未修改服务器、ECS 安全组、防火墙、监听、Nginx、DNS、应用代码或配置文件；未 SSH 登录服务器；未执行任何 POST、上传、重启、证书签发/续期操作；未读取或打印任何私钥、密钥、环境变量值；未执行 `git commit`。
-- 本轮仅在本仓库新增本文件 `docs/ICP备案与80端口核查.md`。
+- **本轮未做任何配置修改**：未修改服务器、ECS 安全组、防火墙、监听、Nginx、DNS、应用代码或配置文件；未执行任何 POST、上传、重启、证书签发/续期操作；未读取或打印任何私钥、密钥、环境变量值。ECS 侧只读检查通过 workbench CLI 执行（未 SSH、未改配置）；本文件随后纳入本地文档提交。
+- 本轮仅新增本文件 `docs/ICP备案与80端口核查.md`（后续更新了 ECS 只读补充证据）。
 - 核查开始时 `git status --short` 已显示工作区存在其他任务产生的未提交改动/未跟踪文件（包括 `docs/备份与恢复.md`、`docs/校园数据维护.md` 及若干新增文档/服务示例文件）；这些不是本轮改动，本轮未触碰、未回滚、未提交。新增本文件后，本轮自身产生的变更仅为该文档。
