@@ -7,5 +7,6 @@ Type=oneshot
 User=root
 ExecStart=/bin/bash /opt/ustl-helper/ustl-front-cert-check.sh
 ProtectSystem=strict
+ReadWritePaths=/var/lib/ustl-front
 ProtectHome=yes
 NoNewPrivileges=yes
