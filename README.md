@@ -29,11 +29,12 @@
 - HTTPS 与证书：公网 HTTPS 入口、443 SNI 分流与主站隔离已验证；证书续期 `certbot renew --dry-run` 通过，证书变更检查服务缺陷已修复并复跑通过。
 - 前端构建：GitHub Actions 工作流 [`.github/workflows/taro-build.yml`](.github/workflows/taro-build.yml) 在 `ubuntu-latest` + Node 22 上执行 `npx taro build --type weapp`，校验 `dist/app.js`、AppID 与生产 API 地址后上传 artifact `ustl-helper-dist`；`dist/` 不提交仓库。
 - 校园数据与测试：本地前端/后端测试通过，考试导入、备份/恢复、数据库迁移、名录差异校验与异地备份准备脚本均有本地测试/演练记录。
+- 安全清理：旧管理员 OpenID 已在当前工作树与全部 git 历史中替换为占位符 `REPLACE_WITH_ADMIN_OPENID`（2026-12-17 历史改写并重新指向 `main`/tag `v2.0.1`；外部 fork、缓存或旧克隆可能仍保留旧对象，详见 [历史管理员OpenID处置决策](docs/历史管理员OpenID处置决策.md)）。
 
 **尚未完成 / 待管理员或负责人**
 
 - 微信侧：`WX_SECRET`（AppSecret）输入、真机微信登录与核心业务验收、微信公众平台合法域名配置、小程序上传/审核/发布（需管理员本人）。
-- 数据与合规：校历新学期/基础名录扩充是否发布、历史微信云数据迁移、ICP 备案状态核对与是否开放 80 端口、历史 git 旧管理员 OpenID 处置、异地备份目标与凭据。
+- 数据与合规：校历新学期/基础名录扩充是否发布、历史微信云数据迁移、ICP 备案状态核对与是否开放 80 端口、异地备份目标与凭据。
 - 因此本仓库**不代表完整生产闭环**；逐项状态、验证方法与回滚见 [上线检查清单](docs/上线检查清单.md)。
 
 ## 功能模块
@@ -188,7 +189,7 @@ python3 server/import_exams.py --db /tmp/ustl-import-dryrun.db --dry-run
 - [上线变更记录](docs/上线变更记录.md)：2026-12-17 线上接入、Pillow 切换、证书演练与构建记录
 - [第三轮验收证据](docs/第三轮验收证据.md)：第三轮证据历史快照（Pillow/构建结论已按后续更新标注）
 - [ICP备案与80端口核查](docs/ICP备案与80端口核查.md)：DNS、443/80 只读核查与待确认项
-- [历史管理员OpenID处置决策](docs/历史管理员OpenID处置决策.md)：历史旧 OpenID 方案比较与建议
+- [历史管理员OpenID处置决策](docs/历史管理员OpenID处置决策.md)：历史旧 OpenID 替换结果、验证记录与外部副本限制
 - [新生必读文案](docs/新生必读文案.md)：业务文案
 
 ## 管理入口
