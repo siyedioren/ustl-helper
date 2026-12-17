@@ -1,7 +1,8 @@
 import Taro from "@tarojs/taro";
 
 // 本地开发默认连接本机 FastAPI；预览/生产构建必须通过 TARO_APP_API_BASE 显式配置
-const DEV_DEFAULT_API_BASE = "http://127.0.0.1:18081";
+// 生产构建在编译期消除本机开发默认地址，避免产物中出现 127.0.0.1
+const DEV_DEFAULT_API_BASE = process.env.NODE_ENV === "production" ? "" : "http://127.0.0.1:18081";
 const REQUEST_TIMEOUT = 9000;
 
 let token = "";
@@ -53,7 +54,8 @@ function validateApiBase(base: string, env: string | undefined) {
   if (parsed.protocol === "http" && env !== "development") {
     throw new Error("生产/预览环境 API_BASE 必须使用 HTTPS：" + base);
   }
-  if (parsed.protocol === "http") {
+  // 生产构建在编译期消除该本地主机校验分支，产物中不保留 localhost/127.0.0.1
+  if (parsed.protocol === "http" && process.env.NODE_ENV !== "production") {
     const local = parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1" || parsed.hostname === "::1";
     if (!local) console.warn("当前 API_BASE 使用非 HTTPS 地址，仅限本地开发：" + base);
   }

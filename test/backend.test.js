@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 test("API_BASE 去除空白和末尾斜杠，开发默认回退本机地址，生产缺失为空", () => {
-  const { resolveApiBase } = loadBackend({ NODE_ENV: "production", TARO_APP_API_BASE: "" });
+  const { resolveApiBase } = loadBackend({ NODE_ENV: "development", TARO_APP_API_BASE: "" });
   expect(resolveApiBase(" https://api.example.com/ ", "production")).toBe("https://api.example.com");
   expect(resolveApiBase("", "development")).toBe("http://127.0.0.1:18081");
   expect(resolveApiBase(undefined, "production")).toBe("");
