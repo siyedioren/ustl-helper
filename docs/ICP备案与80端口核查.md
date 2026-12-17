@@ -1,15 +1,15 @@
 # 了科小站 · ICP 备案状态与 80 端口现状只读核查
 
 > **核查日期/时间**：2026-12-17 09:49–09:53 CST（UTC+08:00）
-> **核查环境**：本地主机 `hajimi-Bellator-N176`（Ubuntu，工作目录 `/home/hajimi/moring flower/ustl-helper`），通过本地网络与公开信息查询；随后主会话通过本机 workbench CLI 在 ECS 上执行只读命令以补齐 80 端口监听/防火墙与主站证书续期方式证据（不修改任何配置）。**未修改服务器、防火墙、监听、Nginx、DNS 或代码/配置；未读取或导出任何私钥/密钥。**
-> **核查对象**：`fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia`，ECS 公网 IP `47.115.231.38`。
+> **核查环境**：本地主机 `本地开发机`（Ubuntu，工作目录 `仓库根目录`），通过本地网络与公开信息查询；随后主会话通过本机 workbench CLI 在 ECS 上执行只读命令以补齐 80 端口监听/防火墙与主站证书续期方式证据（不修改任何配置）。**未修改服务器、防火墙、监听、Nginx、DNS 或代码/配置；未读取或导出任何私钥/密钥。**
+> **核查对象**：`fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia`，ECS 公网 IP `SERVER_IP`。
 > **关联文档**：[上线检查清单](上线检查清单.md)（A 项、B 项、C 项、第 6 项）、[上线变更记录](上线变更记录.md)（第 4、7、8 节）、[部署与HTTPS接入](部署与HTTPS接入.md)（第 1、3、6 项）。
 
 ## 0. 结论摘要
 
 | 项目 | 本轮实测结果 | 结论/状态 |
 |---|---|---|
-| DNS A 记录 | `fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia` 在权威 NS `dns27.hichina.com`、`@8.8.8.8`、`@223.5.5.5` 和系统解析均返回 `47.115.231.38` | 解析一致、生效；未配置 AAAA/CAA/CNAME/TXT |
+| DNS A 记录 | `fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia` 在权威 NS `dns27.hichina.com`、`@8.8.8.8`、`@223.5.5.5` 和系统解析均返回 `SERVER_IP` | 解析一致、生效；未配置 AAAA/CAA/CNAME/TXT |
 | 公网 80 端口 | 本地直连 `curl` 在请求发出约 5.0 秒后收到空响应（exit 52，HTTP `000`）；经本地 HTTP 代理返回 `502`；公共检查节点（意大利/荷兰/波兰/加拿大/西班牙）均 `Connection timed out`；ECS 只读检查：仅监听 443/8443/18443/18081，**无 80 监听**，`iptables -S` INPUT ACCEPT、`ufw` inactive、`nft` 无规则输出 | **公网 80 当前不可用**；主机侧无 80 监听且本机防火墙未拦截，外部连接超时表明阿里云 ECS 安全组（或上游网络）未放行 TCP 80 的可能性最大，需在阿里云控制台确认安全组入方向规则 |
 | 443 端口与主站 | `https://fwyl.asia/`、`https://www.fwyl.asia/`、`https://ustl.fwyl.asia/health` 连续 3 轮均返回 `200`；外部节点对 ustl 443 也返回 `200` | 443 正常，主站未受影响 |
 | TLS 证书 | `fwyl.asia` 证书 SAN 覆盖 `fwyl.asia`、`www.fwyl.asia`，到期 `2027-02-09`；`ustl.fwyl.asia` 证书到期 `2027-03-16`；两者均 `Verify return code: 0 (ok)` | 证书与 SNI 匹配正常；未导出私钥 |
@@ -18,7 +18,7 @@
 ## 1. 核查边界与环境限制
 
 - 本轮仅执行只读网络命令（`dig`、`curl`、`openssl s_client`、`getent`、只读 Python socket 探测）、公开网页/公开 API 查询和仓库文本检索；没有执行 POST、上传、登录、配置写入或任何变更操作。
-- **本地网络经过 Clash TUN**：`ip route get 47.115.231.38` 显示 `via 198.18.0.2 dev FlClash table 2022 src 198.18.0.1`。因此本地 socket 建连在 `198.18.0.1` 上瞬间成功，不能直接代表 ECS 端 TCP 握手真实完成；80 端口结论结合了本地行为、代理行为和外部检查节点结果。
+- **本地网络经过 Clash TUN**：`ip route get SERVER_IP` 显示 `via 198.18.0.2 dev FlClash table 2022 src 198.18.0.1`。因此本地 socket 建连在 `198.18.0.1` 上瞬间成功，不能直接代表 ECS 端 TCP 握手真实完成；80 端口结论结合了本地行为、代理行为和外部检查节点结果。
 - 环境变量中存在本地代理 `HTTP_PROXY/HTTPS_PROXY=http://127.0.0.1:7890/`。下面分别记录“默认走代理”和 `--noproxy '*'` 的结果，避免把代理故障误判为服务器行为。
 - 首次 HTTPS 直连测试中 `https://fwyl.asia/` 与 `https://ustl.fwyl.asia/health` 各出现一次 6 秒超时（`curl` exit 28），随后连续 3 轮共 9 次请求全部 `200`；该短暂波动是否与本地 Clash 通道有关尚未定位，已作为观察项记录。
 
@@ -39,21 +39,21 @@ timeout 8 getent ahosts <name>
 
 | 名称 | 类型 | 解析器 | 实际答案 | 退出码/状态 |
 |---|---|---|---|---|
-| `fwyl.asia` | A | `@8.8.8.8` | `fwyl.asia. 1 IN A 47.115.231.38` | exit 0，NOERROR，ANSWER 1 |
-| `fwyl.asia` | A | `@223.5.5.5` | `fwyl.asia. 598 IN A 47.115.231.38` | exit 0，NOERROR，ANSWER 1 |
-| `fwyl.asia` | A | `@dns27.hichina.com`（权威） | `fwyl.asia. 475 IN A 47.115.231.38` | exit 0，NOERROR，ANSWER 1 |
-| `www.fwyl.asia` | A | `@8.8.8.8` / `@223.5.5.5` / `@dns27.hichina.com` | 均为 `47.115.231.38`（权威 TTL 475） | exit 0，NOERROR，ANSWER 1 |
-| `ustl.fwyl.asia` | A | `@8.8.8.8` / `@223.5.5.5` / `@dns27.hichina.com` | 均为 `47.115.231.38`（TTL 分别 439/438/314） | exit 0，NOERROR，ANSWER 1 |
+| `fwyl.asia` | A | `@8.8.8.8` | `fwyl.asia. 1 IN A SERVER_IP` | exit 0，NOERROR，ANSWER 1 |
+| `fwyl.asia` | A | `@223.5.5.5` | `fwyl.asia. 598 IN A SERVER_IP` | exit 0，NOERROR，ANSWER 1 |
+| `fwyl.asia` | A | `@dns27.hichina.com`（权威） | `fwyl.asia. 475 IN A SERVER_IP` | exit 0，NOERROR，ANSWER 1 |
+| `www.fwyl.asia` | A | `@8.8.8.8` / `@223.5.5.5` / `@dns27.hichina.com` | 均为 `SERVER_IP`（权威 TTL 475） | exit 0，NOERROR，ANSWER 1 |
+| `ustl.fwyl.asia` | A | `@8.8.8.8` / `@223.5.5.5` / `@dns27.hichina.com` | 均为 `SERVER_IP`（TTL 分别 439/438/314） | exit 0，NOERROR，ANSWER 1 |
 | `fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia` | AAAA | 上述三个解析器 | 无答案 | exit 0，NOERROR，ANSWER 0 |
 | `fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia` | CAA | 上述三个解析器（含权威） | 无答案（NOERROR/NODATA） | exit 0，NOERROR，ANSWER 0，AUTHORITY 1 |
 | `fwyl.asia`、`www.fwyl.asia`、`ustl.fwyl.asia` | TXT | `@dns27.hichina.com` | 无答案 | exit 0，NOERROR，ANSWER 0 |
 | `fwyl.asia` | NS | `@8.8.8.8`、`@223.5.5.5` | `dns28.hichina.com.`、`dns27.hichina.com.`（TTL 3600/3599） | exit 0，NOERROR，ANSWER 2 |
 | `fwyl.asia` | CNAME | `@8.8.8.8`、`@223.5.5.5` | 无答案 | exit 0，NOERROR，ANSWER 0 |
-| 三个域名 | 系统解析 | `getent ahosts` | 均为 `47.115.231.38` | 三次 exit 0 |
+| 三个域名 | 系统解析 | `getent ahosts` | 均为 `SERVER_IP` | 三次 exit 0 |
 
 ### 2.3 证据小结
 
-- 三域名 A 记录与既有记录一致，均指向 `47.115.231.38`；权威解析与公共解析一致。
+- 三域名 A 记录与既有记录一致，均指向 `SERVER_IP`；权威解析与公共解析一致。
 - 未配置 AAAA（无 IPv6 入口）、未配置 CAA（不限制可签发 CA）、未配置 CNAME、未发现 TXT 记录。
 - 域名注册信息（RDAP，见第 5 节）显示 NS 为 `dns27.hichina.com` / `dns28.hichina.com`，与 DNS 查询一致。
 
@@ -82,16 +82,16 @@ timeout 12 curl --noproxy '*' -sS -I --connect-timeout 6 --max-time 8 -o /dev/nu
 | `http://fwyl.asia/` | 默认代理（127.0.0.1:7890） | `http_code=502`，exit 0（收到代理响应） | `HTTP/1.1 502 Bad Gateway`，`Content-Length: 0`，`time_total≈5.03s` |
 | `http://www.fwyl.asia/` | 默认代理 | `http_code=502`，exit 0 | 同上，`time_total≈5.03s` |
 | `http://ustl.fwyl.asia/` | 默认代理 | `http_code=502`，exit 0 | 同上，`time_total≈5.02s` |
-| `http://47.115.231.38/` | 默认代理 | `http_code=502`，exit 0 | 同上，`time_total≈5.03s` |
-| `http://fwyl.asia/`（GET/HEAD） | `--noproxy '*'` | `http_code=000`，**exit 52** | 报 `curl: (52) Empty reply from server`；`remote_ip=47.115.231.38`、`remote_port=80`，约 5.03 秒后空响应 |
+| `http://SERVER_IP/` | 默认代理 | `http_code=502`，exit 0 | 同上，`time_total≈5.03s` |
+| `http://fwyl.asia/`（GET/HEAD） | `--noproxy '*'` | `http_code=000`，**exit 52** | 报 `curl: (52) Empty reply from server`；`remote_ip=SERVER_IP`、`remote_port=80`，约 5.03 秒后空响应 |
 | `http://www.fwyl.asia/`（GET/HEAD） | `--noproxy '*'` | `http_code=000`，exit 52 | 同上，约 5.02–5.04 秒 |
 | `http://ustl.fwyl.asia/`（GET/HEAD） | `--noproxy '*'` | `http_code=000`，exit 52 | 同上，约 5.03 秒；详细输出显示 `Request completely sent off` 后等待约 5 秒报 `Empty reply from server` |
-| `http://47.115.231.38/`（GET/HEAD） | `--noproxy '*'` | `http_code=000`，exit 52 | 同上，约 5.03 秒 |
-| 直连 `47.115.231.38:80` 只读 Python socket | 本地 | 连接后 `recv()` 返回 `b''` | 连接瞬间成功（本地 TUN，见下），发送 `GET / HTTP/1.1` 后 5.029 秒收到空数据 |
+| `http://SERVER_IP/`（GET/HEAD） | `--noproxy '*'` | `http_code=000`，exit 52 | 同上，约 5.03 秒 |
+| 直连 `SERVER_IP:80` 只读 Python socket | 本地 | 连接后 `recv()` 返回 `b''` | 连接瞬间成功（本地 TUN，见下），发送 `GET / HTTP/1.1` 后 5.029 秒收到空数据 |
 
 补充观察：
 
-- `ip route get 47.115.231.38` 输出：`47.115.231.38 via 198.18.0.2 dev FlClash table 2022 src 198.18.0.1 uid 1000`，说明本地直连测试仍经过本地 Clash TUN；因此“本地 TCP 瞬间连接成功”不代表远端 80 端口真实监听。
+- `ip route get SERVER_IP` 输出：`SERVER_IP via 198.18.0.2 dev FlClash table 2022 src 198.18.0.1 uid 1000`，说明本地直连测试仍经过本地 Clash TUN；因此“本地 TCP 瞬间连接成功”不代表远端 80 端口真实监听。
 - 默认代理路径下代理返回 `502 Bad Gateway` 且同样约 5 秒后才返回，说明代理向上游 80 发起连接也未获得 HTTP 响应。
 - 仓库现有 Nginx 配置中没有任何 `listen ... 80`：`server/ustl-front.conf` 仅监听 `443 ssl`（两个 SNI server 块），`server/ustl-edge.conf` 仅监听 `127.0.0.1:18443 ssl`；在 `server/` 与 `docs/` 中检索 `listen 80`/`:80` 未发现 80 监听配置。
 
@@ -103,7 +103,7 @@ timeout 12 curl --noproxy '*' -sS -I --connect-timeout 6 --max-time 8 -o /dev/nu
 |---|---|---|
 | `http://fwyl.asia/` | 意大利 `it3`、荷兰 `nl2`、波兰 `pl1` 均 `Connection timed out`（约 3.39–3.62 秒），无 HTTP 响应 | <https://check-host.net/check-report/6045dc89k9ee> |
 | `http://ustl.fwyl.asia/` | 加拿大 `ca1`、西班牙 `es2`、意大利 `it3` 均 `Connection timed out`（约 3.32–3.51 秒），无 HTTP 响应 | <https://check-host.net/check-report/6045df27k260> |
-| `https://ustl.fwyl.asia/health`（443 对照） | 阿塞拜疆 `az1`、俄罗斯 `ru2`、美国 `us4` 均 `OK`、HTTP `200`，解析到 `47.115.231.38`（约 1.19–2.21 秒） | <https://check-host.net/check-report/6045e71ek13f> |
+| `https://ustl.fwyl.asia/health`（443 对照） | 阿塞拜疆 `az1`、俄罗斯 `ru2`、美国 `us4` 均 `OK`、HTTP `200`，解析到 `SERVER_IP`（约 1.19–2.21 秒） | <https://check-host.net/check-report/6045e71ek13f> |
 
 结论：从多个境外公网节点看，IPv4 80 端口连接超时，而 443 正常返回 200；与本地观察一致。**具体原因（ECS 安全组未放行 80、主机防火墙丢弃，或主机无监听）无法从本地/外部探测确定**，需要按第 7 节在 ECS 或阿里云控制台做只读核实。
 
@@ -121,7 +121,7 @@ timeout 15 curl --noproxy '*' -sS --connect-timeout 6 --max-time 8 -o /dev/null 
 
 | URL | 3 轮结果 |
 |---|---|
-| `https://fwyl.asia/` | 均 `code=200`，`connect≈0.0007–0.0011s`，`tls≈0.20–0.23s`，`total≈0.31–0.34s`，`ip=47.115.231.38`，`verify=0` |
+| `https://fwyl.asia/` | 均 `code=200`，`connect≈0.0007–0.0011s`，`tls≈0.20–0.23s`，`total≈0.31–0.34s`，`ip=SERVER_IP`，`verify=0` |
 | `https://www.fwyl.asia/` | 均 `code=200`，耗时同上，`verify=0` |
 | `https://ustl.fwyl.asia/health` | 均 `code=200`，耗时同上，`verify=0` |
 
@@ -143,11 +143,11 @@ timeout 15 curl --noproxy '*' -sS --connect-timeout 6 --max-time 8 -o /dev/null 
 ### 4.1 实际执行的命令
 
 ```bash
-timeout 12 bash -c "echo | openssl s_client -connect 47.115.231.38:443 \
+timeout 12 bash -c "echo | openssl s_client -connect SERVER_IP:443 \
   -servername <host> -showcerts 2>/tmp/ssl_<host>.err \
   | openssl x509 -noout -subject -issuer -dates -fingerprint -sha256 -ext subjectAltName"
 # 仅输出证书公开字段；未读取/导出私钥，未执行任何证书写入
-timeout 12 bash -c "echo | openssl s_client -connect 47.115.231.38:443 \
+timeout 12 bash -c "echo | openssl s_client -connect SERVER_IP:443 \
   -servername <host> 2>&1 | grep -E 'Verify return code|Protocol|Cipher'"
 ```
 
@@ -161,8 +161,8 @@ timeout 12 bash -c "echo | openssl s_client -connect 47.115.231.38:443 \
 
 证书 SHA-256 指纹（公开元数据）：
 
-- `fwyl.asia` / `www.fwyl.asia`：`6B:31:11:00:6C:0D:A1:F2:14:09:4D:DF:87:36:75:C1:9B:28:CE:94:61:FC:7F:39:9B:D2:49:6B:E6:C2:6F:59`
-- `ustl.fwyl.asia`：`8C:12:6C:B6:2C:A5:A7:7A:4C:15:09:07:A6:56:6C:10:AA:CC:78:6B:1F:1F:B9:1C:DD:E1:F2:07:B7:C5:3E:68`
+- `fwyl.asia` / `www.fwyl.asia`：`CERT_FINGERPRINT`
+- `ustl.fwyl.asia`：`CERT_FINGERPRINT`
 
 TLS 连接摘要：`TLSv1.3`，`TLS_AES_256_GCM_SHA384`。以 2026-12-17 计，主站证书剩余约 54 天，`ustl.fwyl.asia` 证书剩余约 89 天；与 [上线变更记录](上线变更记录.md) 第 8.3 节记录一致。
 
@@ -275,7 +275,7 @@ ls /etc/cron.d; grep -rn certbot /etc/cron.d /etc/crontab  # 未见主站 certbo
 结论：主机侧**无 80 监听**且本机防火墙未拦截；公网 80 超时的最可能原因是**阿里云 ECS 安全组/上游未放行 TCP 80**。剩余需在阿里云控制台确认（本轮无法从 ECS 内部读取安全组规则）：
 
 ```text
-阿里云控制台 → ECS 实例 i-f8zgiuavy48dnavkeba8 → 安全组 → 入方向规则：
+阿里云控制台 → ECS 实例 ECS_INSTANCE_ID → 安全组 → 入方向规则：
 确认是否放行 TCP 80；若不放行，则当前公网 80 超时与配置一致，保持 HTTPS-only 即可。
 ```
 

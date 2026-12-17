@@ -1,23 +1,26 @@
 # 部署与 HTTPS 接入
 
-本文覆盖「了科小站」反向代理、HTTPS、systemd 部署与验证。**2026-12-17 已在授权维护窗口完成线上接入**：DNS A 记录、443 SNI 前端代理（`ustl-front`）、nginx 配置校验与重启、服务器 venv 按 lock 重建均已执行并验证，主站 `fwyl.asia`/`www.fwyl.asia` 仍返回 200；每一步的备份位置、验证输出与回滚命令见 [上线变更记录](上线变更记录.md)。文中涉及首次接入前的背景仍保留作说明；微信公众平台配置、AppSecret 输入、真机扫码/验收等由管理员本人操作。管理入口按主人决策继续公网可达，但必须始终要求管理员鉴权（未登录 403）、保留限流、不做 IP 白名单。
+本文覆盖「了科小站」反向代理、HTTPS、systemd 部署与验证。**2026-12-17 已在授权维护窗口完成线上接入**：DNS A 记录、443 SNI 前端代理（`ustl-front`）、nginx 配置校验与重启、服务器 venv 按 lock 重建均已执行并验证，主站 `fwyl.asia`/`www.fwyl.asia` 仍返回 200；每一步的验证输出与回滚原则见 [上线变更记录](上线变更记录.md)。微信公众平台配置、AppSecret 输入、真机扫码/验收等仍由管理员本人操作。管理入口按主人决策继续公网可达，但必须始终要求管理员鉴权（未登录 403）、保留限流、不做 IP 白名单。
 
-## 1. 当前拓扑（设计与已知背景）
+> 脱敏说明：本文中的 `DEPLOY_DIR`、`SERVER_IP`、`ECS_INSTANCE_ID`、`ROOT_ONLY_DIR`、`ROOT_ONLY_DNS_CREDENTIALS`、`SHA256_REDACTED`、`BACKUP_*` 等为公开文档占位符，不代表真实地址/路径或凭据。
+
+## 1. 当前拓扑
 
 | 层 | 位置 | 说明 |
 |---|---|---|
-| 小程序 / 管理浏览器 | 公网 | 目标域名 `ustl.fwyl.asia`，最终应走 `https://ustl.fwyl.asia`（443） |
-| 主站（原有项目） | ECS `sunrun-saas-ssl443`，`0.0.0.0:443` | 直接由 Python/FastAPI 占用 443，证书 `/etc/letsencrypt/live/fwyl.asia/`（仅覆盖 `fwyl.asia`、`www.fwyl.asia`）。**不能被本轮改动** |
-| USTL 边缘代理 | ECS `ustl-edge.service`，`127.0.0.1:18443` TLS | 独立解包 Nginx（`/opt/ustl-helper/edge/nginx/usr/sbin/nginx`），配置 `server/ustl-edge.conf`，证书来自 `/run/credentials/ustl-edge.service/{chain,key}`（systemd 从 `/etc/ustl-tls/live/ustl.fwyl.asia/{fullchain,privkey}.pem` 加载） |
-| USTL 后端 | ECS `ustl-helper.service`，`127.0.0.1:18081` | FastAPI `server/app.py`，uvicorn 启动参数 `--host 127.0.0.1 --port 18081 --no-access-log --no-proxy-headers` |
+| 小程序 / 管理浏览器 | 公网 | `https://ustl.fwyl.asia`（443） |
+| 主站（原有项目） | `sunrun-saas-https`，`127.0.0.1:8443` | Python/FastAPI，证书 `/etc/letsencrypt/live/fwyl.asia/`（覆盖 `fwyl.asia`、`www.fwyl.asia`）；由 `ustl-front` 代理，**主站配置不应被 USTL 改动** |
+| USTL 前端代理 | `ustl-front.service`，`0.0.0.0:443` TLS | Nginx 按 SNI 分流：`fwyl.asia`/`www.fwyl.asia` → `https://127.0.0.1:8443`，`ustl.fwyl.asia` → `https://127.0.0.1:18443`；传递/覆盖 `X-Forwarded-For`；证书由 systemd `LoadCredential` 提供 |
+| USTL 边缘代理 | `ustl-edge.service`，`127.0.0.1:18443` TLS | 独立解包 Nginx（`DEPLOY_DIR/edge/nginx/usr/sbin/nginx`），配置 `server/ustl-edge.conf`，证书来自 `/run/credentials/ustl-edge.service/{chain,key}`（systemd 从 `/etc/ustl-tls/live/ustl.fwyl.asia/{fullchain,privkey}.pem` 加载） |
+| USTL 后端 | `ustl-helper.service`，`127.0.0.1:18081` | FastAPI `server/app.py`，uvicorn 启动参数 `--host 127.0.0.1 --port 18081 --no-access-log --no-proxy-headers` |
 | 数据库与备份 | `/var/lib/ustl-helper/campus.db`；`/var/backups/ustl-helper/` | 备份由 `ustl-backup.timer` 每日 03:25 触发，`server/backup.py` 处理 |
-| 证书续期 | `ustl-renew.timer` 每日 04:10（随机延迟 30 分钟） | 调用 `/opt/sunrun/saas/.venv/bin/certbot renew --config-dir /etc/ustl-tls --cert-name ustl.fwyl.asia`，部署钩子只重启 `ustl-edge.service` |
+| 证书续期 | `ustl-renew.timer` 每日 04:10（随机延迟 30 分钟）；`ustl-front-cert-check.timer` 每日 05:15 | `ustl-renew` 调用 `certbot renew --config-dir /etc/ustl-tls --cert-name ustl.fwyl.asia` 并重启 `ustl-edge`；`ustl-front-cert-check` 检测主站/USTL 证书变化并重启 `ustl-front` 重新加载凭据 |
 
-已知但仍需线上复核的背景（来自既有会话记录，**不作为已验证结论**）：
+已完成接入的事实（详见 [上线变更记录](上线变更记录.md) 与 [上线检查清单](上线检查清单.md)）：
 
-- ECS 实例 `i-f8zgiuavy48dnavkeba8`（cn-heyuan，公网 IP `47.115.231.38`），部署目录 `/opt/ustl-helper`。
-- `ustl.fwyl.asia` 独立证书记录显示签发于 2026-12-16，有效期至 2027-03-16，SAN 为 `ustl.fwyl.asia`；实际文件待线上用 `openssl x509` 核对。
-- 上次会话在最后一轮尝试上传新版 `ustl-edge.conf`（加入 `/manage`、`api/admin/catalog`、`api/managers` 白名单）并重启 `ustl-edge`、尝试添加 DNS A 记录，**执行结果被中断，未观测到返回**。线上当前配置与 DNS 状态必须按下文命令重新核实。
+- 服务器 `ECS_INSTANCE_ID`（cn-heyuan，公网 IP `SERVER_IP`），部署目录 `DEPLOY_DIR`；DNS A 记录已添加并验证、主站与 `ustl.fwyl.asia` 443/证书正常。
+- `ustl.fwyl.asia` 证书签发于 2026-12-16，到期 2027-03-16，SAN 为 `ustl.fwyl.asia`；`certbot renew --dry-run` 已成功，`ustl-front-cert-check.service` 的只读路径缺陷已修复并复跑通过（见上线变更记录第 12 节）。
+- 仍待负责人/管理员：ICP 备案状态与是否开放 80 端口（见 [ICP备案与80端口核查](ICP备案与80端口核查.md)）、微信合法域名/AppSecret/真机验收等。
 
 ## 2. 路由表（以 `server/app.py` 为准）
 
@@ -66,15 +69,15 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
 
 | 单元 | 关键配置 | 核对结论 |
 |---|---|---|
-| `ustl-helper.service` | `User/Group=ustl-helper`；`StateDirectory=ustl-helper`（0700）；`ProtectSystem=strict`、`ProtectHome=yes`、`PrivateTmp=yes`、`NoNewPrivileges=yes`、`UMask=0077`、`MemoryMax=512M` | `/var/lib/ustl-helper` 由 `StateDirectory` 自动可写，无需额外 `ReadWritePaths`；`/opt/ustl-helper` 只读满足运行；`/etc/ustl-helper.env` 在启动时读取。沙箱与只读需求一致 |
-| `ustl-edge.service` | `DynamicUser=yes`；`RuntimeDirectory=ustl-edge`；`WorkingDirectory=/opt/ustl-helper/edge`；`LoadCredential=chain/key:...`；`ProtectSystem=strict`、`ProtectHome=yes`、`NoNewPrivileges=yes`、`PrivateTmp=yes` | pid 与全部 temp 路径都在 `/run/ustl-edge`（由 `RuntimeDirectory` 提供可写）；证书从 `/run/credentials/ustl-edge.service/` 读取；服务只读取 `/opt`。依赖解包 Nginx 二进制与证书存在，否则启动失败 |
+| `ustl-helper.service` | `User/Group=ustl-helper`；`StateDirectory=ustl-helper`（0700）；`ProtectSystem=strict`、`ProtectHome=yes`、`PrivateTmp=yes`、`NoNewPrivileges=yes`、`UMask=0077`、`MemoryMax=512M` | `/var/lib/ustl-helper` 由 `StateDirectory` 自动可写，无需额外 `ReadWritePaths`；`DEPLOY_DIR` 只读满足运行；`/etc/ustl-helper.env` 在启动时读取。沙箱与只读需求一致 |
+| `ustl-edge.service` | `DynamicUser=yes`；`RuntimeDirectory=ustl-edge`；`WorkingDirectory=DEPLOY_DIR/edge`；`LoadCredential=chain/key:...`；`ProtectSystem=strict`、`ProtectHome=yes`、`NoNewPrivileges=yes`、`PrivateTmp=yes` | pid 与全部 temp 路径都在 `/run/ustl-edge`（由 `RuntimeDirectory` 提供可写）；证书从 `/run/credentials/ustl-edge.service/` 读取；服务只读取 `/opt`。依赖解包 Nginx 二进制与证书存在，否则启动失败 |
 | `ustl-backup.service` | `User/Group=ustl-helper`；`ProtectSystem=strict`；`ReadWritePaths=/var/backups/ustl-helper`；`NoNewPrivileges=yes` | 备份脚本的锁文件、临时文件都在 `/var/backups/ustl-helper/` 内，可写；源库只读访问。与 `server/backup.py` 当前实现兼容 |
-| `ustl-renew.service` | root oneshot，调用 `/opt/sunrun/saas/.venv/bin/certbot renew ...`，部署钩子重启 `ustl-edge.service` | 需要 `/etc/ustl-tls/renewal/` 中保存的 dns-aliyun 凭据路径（`/root/.aliyun_dns.ini`）可读；`ustl-renew.timer` 每日触发。待线上确认续期配置完整 |
+| `ustl-renew.service` | root oneshot，调用 `certbot renew ...`，部署钩子重启 `ustl-edge.service` | 需要 `/etc/ustl-tls/renewal/` 中保存的 dns-aliyun 凭据路径（`ROOT_ONLY_DNS_CREDENTIALS`）可读；`ustl-renew.timer` 每日触发。待线上确认续期配置完整 |
 
 ## 3. 当前阻塞项与前置条件（不要跳过）
 
 1. **DNS 记录待核实（P0）**
-   - 目标 `A` 记录：`ustl.fwyl.asia -> 47.115.231.38`，TTL 建议 600。上次会话的添加脚本输出未回收，**不能假设已存在**。
+   - 目标 `A` 记录：`ustl.fwyl.asia -> SERVER_IP`，TTL 建议 600。上次会话的添加脚本输出未回收，**不能假设已存在**。
    - 核实方式（在 ECS 或任意有 dig 的机器，查权威 NS）：
      ```bash
      dig +noall +answer ustl.fwyl.asia A @dns27.hichina.com
@@ -82,7 +85,7 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
      dig +noall +answer ustl.fwyl.asia CNAME @dns28.hichina.com
      dig +noall +answer fwyl.asia A @dns27.hichina.com
      ```
-   - 若缺失，通过阿里云 DNS 控制台或服务器现有 `/root/.aliyun_dns.ini` 凭据添加（不要打印凭据内容），等待 TTL 生效后从公网复测。
+   - 若缺失，通过阿里云 DNS 控制台或服务器现有 `ROOT_ONLY_DNS_CREDENTIALS` 凭据添加（不要打印凭据内容），等待 TTL 生效后从公网复测。
 2. **443 端口由原主站直接占用，需要按域名/SNI 分流方案（P0，需主人拍板）**
    - 现状：`sunrun-saas-ssl443.service` 以 root 运行 Python/FastAPI 直接监听 `0.0.0.0:443`，证书仅覆盖 `fwyl.asia`、`www.fwyl.asia`。
    - `ustl-edge` 目前只监听 `127.0.0.1:18443`，公网不可达。要接入 443，必须在同一 IP 上按 SNI/Host 分流，可选方案：
@@ -96,7 +99,7 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
 4. **证书与续期待线上复核（P1）**
    - 核对 `/etc/ustl-tls/live/ustl.fwyl.asia/fullchain.pem` 主体、SAN、有效期（记录为至 2027-03-16），以及 `ustl-renew.timer` 处于 active。
    - 续期钩子目前只重启 `ustl-edge.service`。如果将来 443 由新的前置 Nginx 终止 TLS，续期钩子需要同时重载/重启持证的代理，且主站证书的既有续期（`/etc/letsencrypt` 与现有续期任务）不能受影响。
-   - 续期依赖 `/root/.aliyun_dns.ini` 的阿里云 DNS 凭据；权限应为 root 600，禁止外传或写入仓库。
+   - 续期依赖 `ROOT_ONLY_DNS_CREDENTIALS` 的阿里云 DNS 凭据；权限应为 root 600，禁止外传或写入仓库。
 5. **管理后台暴露面（决策已确认：公网可达，要求鉴权与限流，无 IP 白名单）**
    - 上次改动把 `/manage`、`api/admin/catalog`、`api/managers` 加进 Edge 白名单，因此域名一旦公网可达，管理页和管理员接口也会公网可达。当前防护是强随机 `PANEL_KEY`（部署脚本生成 32 字节 hex）、TLS、限流和应用内权限校验；没有 IP 白名单。
    - 主人已确认：管理入口继续公网可达，必须始终要求管理员鉴权（未登录返回 403）、保留限流、不允许匿名访问或默认口令，**不做 IP 白名单**。`docs/自建后端.md` 与 `docs/上线检查清单.md` 已按当前 `ustl-edge.conf` 更新为“管理页与管理接口经边缘转发”；线上需实测未登录访问 `/api/managers`、`/api/admin/catalog`、`/api/postManage` 等返回 403 且限流生效。
@@ -104,7 +107,7 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
    - 旧交接文档提到 `fwyl.asia`（`.asia`）存在备案问题、80 端口走不通；本轮未核实。微信小程序服务器域名通常要求 HTTPS 且已备案，需先在工信部/阿里云确认备案状态，再决定是否继续使用 `ustl.fwyl.asia` 或改用已备案域名。
    - 接入后还需在微信公众平台配置 request/upload/download 合法域名，并在构建时设置 `TARO_APP_API_BASE`（写入 `.env.production.local` 或构建命令环境变量；不要硬编码进源码），具体见 [上线检查清单](上线检查清单.md) I 项与 `src/utils/backend.ts`。
 7. **微信登录密钥与公网地址（P1）**
-   - 上次观测 `wechatConfigured:false`。需在 ECS root 交互终端运行 `python3 /opt/ustl-helper/configure-wechat.py` 设置 `WX_SECRET`，再用真实微信账号验证登录。
+   - 上次观测 `wechatConfigured:false`。需在 ECS root 交互终端运行 `python3 DEPLOY_DIR/configure-wechat.py` 设置 `WX_SECRET`，再用真实微信账号验证登录。
    - `USTL_URL` 必须设置为最终公网 HTTPS 地址（当前默认 `https://ustl.fwyl.asia`），它决定接口返回的图片/媒体绝对地址。
 8. **线上最终状态待验证（P0）**
    - 上次上传 `ustl-edge.conf` 与重启 `ustl-edge` 的命令被中断，需重新检查线上配置是否含 `/manage`/`admin/catalog`/`managers` 并做本机 HTTPS 验证（见第 5 节）。
@@ -116,7 +119,7 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
 
 | 变量 | 必填/默认 | 用途与设置方式 |
 |---|---|---|
-| `WX_SECRET` | 必填（未设则 `/api/login` 返回 503） | 微信小程序 AppSecret。用 `python3 /opt/ustl-helper/configure-wechat.py` 在 root 交互终端隐藏输入；脚本校验格式、写回文件、重启 `ustl-helper`，失败自动回滚。不要用命令行参数或聊天传递 |
+| `WX_SECRET` | 必填（未设则 `/api/login` 返回 503） | 微信小程序 AppSecret。用 `python3 DEPLOY_DIR/configure-wechat.py` 在 root 交互终端隐藏输入；脚本校验格式、写回文件、重启 `ustl-helper`，失败自动回滚。不要用命令行参数或聊天传递 |
 | `PANEL_KEY` | 必填，deploy 首次运行时自动随机生成 | `/manage` 浏览器登录与控制台管理接口的 Bearer 令牌；拥有全部管理员权限且可调用 `/api/managers`。轮换时用 `sudoedit /etc/ustl-helper.env` 替换为新的 `openssl rand -hex 32`，重启 `ustl-helper`；不要回显或留存明文 |
 | `USTL_URL` | 默认 `https://ustl.fwyl.asia` | 对外 HTTPS 基地址，不带末尾 `/`；用于 `/api/upload` 返回的 `fileID` 和照片列表 `image`。域名/入口变化时必须同步修改并重启 |
 | `USTL_ADMINS` | 可选，逗号分隔 | 初始微信管理员 OpenID 白名单；其余管理员在 `/manage` 里维护并存入数据库 `managers` 表 |
@@ -125,7 +128,7 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
 其他凭据位置：
 
 - `/etc/ustl-tls/live/ustl.fwyl.asia/privkey.pem`：子域证书私钥，仅 root 可读；由 `ustl-edge.service` 通过 `LoadCredential` 注入 `/run/credentials/ustl-edge.service/`。
-- `/root/.aliyun_dns.ini`：certbot dns-aliyun 插件使用的阿里云 DNS 凭据，仅 root 可读，仅续期与 DNS 记录操作用。
+- `ROOT_ONLY_DNS_CREDENTIALS`：certbot dns-aliyun 插件使用的阿里云 DNS 凭据，仅 root 可读，仅续期与 DNS 记录操作用。
 - 备份默认使用 `/var/lib/ustl-helper/campus.db` 与 `/var/backups/ustl-helper/`，环境变量仅在测试/演练时覆盖（`USTL_DB`/`USTL_DATA`、`USTL_BACKUP_DIR`、`USTL_BACKUP_KEEP`）；生产若覆盖，必须同步更新 `ustl-backup.service` 的 `ReadWritePaths` 与目录属主。
 
 ## 5. 部署与验证命令
@@ -133,13 +136,13 @@ FastAPI 已关闭 `/docs`、`/redoc`、`/openapi.json`（`docs_url=None` 等）�
 ### 5.1 本地（无需连接生产）
 
 ```bash
-cd "/home/hajimi/moring flower/ustl-helper"
+cd "仓库根目录"
 
 # Shell 与 Python 语法
 bash -n server/deploy.sh
 python3 -m py_compile server/configure-wechat.py
 
-# systemd 单元静态检查（本机没有 /opt/ustl-helper 与 /opt/sunrun 下的可执行文件时，
+# systemd 单元静态检查（本机没有 DEPLOY_DIR 与 MAIN_SITE_DIR 下的可执行文件时，
 # 会出现 “Command ... is not executable” 的路径告警；用 /bin/true 替换 ExecStart 后可零告警核对指令）
 systemd-analyze verify server/ustl-helper.service server/ustl-edge.service \
   server/ustl-backup.service server/ustl-backup.timer \
@@ -174,9 +177,9 @@ tmp=$(mktemp -d)
 sed -e 's#/run/credentials/ustl-edge.service/chain#/etc/ustl-tls/live/ustl.fwyl.asia/fullchain.pem#' \
     -e 's#/run/credentials/ustl-edge.service/key#/etc/ustl-tls/live/ustl.fwyl.asia/privkey.pem#' \
     -e "s#/run/ustl-edge#$tmp/run#g" \
-    /opt/ustl-helper/ustl-edge.conf > "$tmp/edge.conf"
+    DEPLOY_DIR/ustl-edge.conf > "$tmp/edge.conf"
 mkdir -p "$tmp/run"
-/opt/ustl-helper/edge/nginx/usr/sbin/nginx -t -c "$tmp/edge.conf" -p "$tmp/run/"
+DEPLOY_DIR/edge/nginx/usr/sbin/nginx -t -c "$tmp/edge.conf" -p "$tmp/run/"
 rm -rf "$tmp"
 
 # 本机 HTTPS 路由验证（在 ECS 上，root 或普通用户均可）
@@ -200,12 +203,12 @@ curl -sS -o /dev/null -w 'wronghost=%{http_code}\n' -k -H 'Host: wrong.example' 
 
 ### 5.3 上线部署 / 更新（需 root，需主人或 lead 批准）
 
-1. 将 `server/` 下文件同步到 ECS `/opt/ustl-helper/`（至少包含 `deploy.sh` 预检清单中的 26 个文件，含 `migrations.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`requirements.in/lock`、`ustl-front.*` 等；不包含真实密钥，`/etc/ustl-helper.env` 单独保留）。
-2. 确认解包 Nginx 位于 `/opt/ustl-helper/edge/nginx/usr/sbin/nginx`，证书文件存在；否则 `deploy.sh` 会跳过 edge 相关单元并提示。
-3. 备份当前 `/opt/ustl-helper/ustl-edge.conf` 和 `/etc/systemd/system/ustl-*.service`、`ustl-*.timer`。
+1. 将 `server/` 下文件同步到 ECS `DEPLOY_DIR/`（至少包含 `deploy.sh` 预检清单中的 26 个文件，含 `migrations.py`、`restore_drill.py`、`import_exams.py`、`test_backup.py`、`test_migrations.py`、`requirements.in/lock`、`ustl-front.*` 等；不包含真实密钥，`/etc/ustl-helper.env` 单独保留）。
+2. 确认解包 Nginx 位于 `DEPLOY_DIR/edge/nginx/usr/sbin/nginx`，证书文件存在；否则 `deploy.sh` 会跳过 edge 相关单元并提示。
+3. 备份当前 `DEPLOY_DIR/ustl-edge.conf` 和 `/etc/systemd/system/ustl-*.service`、`ustl-*.timer`。
 4. 执行部署脚本（首次安装/同步；先预检再部署，会跑单元测试、安装单元、启动/重启服务、校验健康与旧服务状态）：
    ```bash
-   cd /opt/ustl-helper
+   cd DEPLOY_DIR
    bash -n deploy.sh
    bash deploy.sh --check   # 只读预检必需交付文件、venv、系统命令并打印计划，不修改系统
    sudo bash deploy.sh      # 需 root；预检通过后统一设置权限、运行 test_api/test_backup/test_migrations、安装单元
@@ -214,8 +217,8 @@ curl -sS -o /dev/null -w 'wronghost=%{http_code}\n' -k -H 'Host: wrong.example' 
 5. 仅更新 Edge 配置时：
    ```bash
    # 先做 5.2 的临时 nginx -t
-   cp -a /opt/ustl-helper/ustl-edge.conf /opt/ustl-helper/ustl-edge.conf.bak-$(date +%Y%m%d%H%M%S)
-   install -m644 /opt/ustl-helper/ustl-edge.conf.new /opt/ustl-helper/ustl-edge.conf
+   cp -a DEPLOY_DIR/ustl-edge.conf DEPLOY_DIR/ustl-edge.conf.bak-$(date +%Y%m%d%H%M%S)
+   install -m644 DEPLOY_DIR/ustl-edge.conf.new DEPLOY_DIR/ustl-edge.conf
    systemctl restart ustl-edge
    systemctl is-active ustl-edge
    journalctl -u ustl-edge -n 20 --no-pager
@@ -223,12 +226,12 @@ curl -sS -o /dev/null -w 'wronghost=%{http_code}\n' -k -H 'Host: wrong.example' 
    ```
 6. 设置/轮换密钥（root 交互终端）：
    ```bash
-   python3 /opt/ustl-helper/configure-wechat.py   # 仅设置 WX_SECRET 并重启 ustl-helper
+   python3 DEPLOY_DIR/configure-wechat.py   # 仅设置 WX_SECRET 并重启 ustl-helper
    systemctl is-active ustl-helper
    curl -fsS http://127.0.0.1:18081/health
    ```
    `PANEL_KEY`、`USTL_URL`、`USTL_ADMINS` 修改用 `sudoedit /etc/ustl-helper.env`，保存后 `systemctl restart ustl-helper` 并复测 `/health` 与页面。
-7. 公网接入前（待主人批准后另开任务执行）：按第 3 节确定 443 分流方案、备份主站单元与配置、切换并验证；切换前后均检查主站 443/8443 为 200，并验证 `openssl s_client -connect 47.115.231.38:443 -servername ustl.fwyl.asia` 返回正确证书与域名。不要在未完成 DNS、证书、443 分流与备案确认前宣称“公网已打通”。
+7. 若后续调整 443 分流/接入（首次接入已于 2026-12-17 完成，需另立维护窗口并获授权）：先备份主站与前端单元/配置，按第 3 节确认方案后切换并验证；切换前后均检查主站与 `ustl.fwyl.asia` 为 200，并验证 `openssl s_client -connect SERVER_IP:443 -servername ustl.fwyl.asia` 返回正确证书与域名。不要在未完成 DNS、证书、443 分流与备案确认前宣称新增接入完成。
 
 ## 6. 回滚
 
@@ -236,8 +239,8 @@ curl -sS -o /dev/null -w 'wronghost=%{http_code}\n' -k -H 'Host: wrong.example' 
 
 ```bash
 # root，在 ECS 上
-ls -lt /opt/ustl-helper/ustl-edge.conf.bak-* | head
-cp -a /opt/ustl-helper/ustl-edge.conf.bak-YYYYMMDDHHMMSS /opt/ustl-helper/ustl-edge.conf
+ls -lt DEPLOY_DIR/ustl-edge.conf.bak-* | head
+cp -a DEPLOY_DIR/ustl-edge.conf.bak-YYYYMMDDHHMMSS DEPLOY_DIR/ustl-edge.conf
 systemctl restart ustl-edge && systemctl is-active ustl-edge
 # 若新配置无法启动，可先停用 Edge，不影响 18081 后端与主站 443：
 # systemctl disable --now ustl-edge.service
@@ -247,13 +250,13 @@ systemctl restart ustl-edge && systemctl is-active ustl-edge
 
 ### 6.2 密钥/环境变量回滚
 
-`configure-wechat.py` 重启失败会自动写回原 `/etc/ustl-helper.env` 并再次重启。手动修改前建议 `cp -a /etc/ustl-helper.env /root/ustl-helper.env.bak-$(date +%Y%m%d%H%M%S)`（保持 0600），回滚时恢复该文件、保持 `root:root 0600` 并 `systemctl restart ustl-helper`。不要把备份发到聊天或复制进仓库。
+`configure-wechat.py` 重启失败会自动写回原 `/etc/ustl-helper.env` 并再次重启。手动修改前建议 `cp -a /etc/ustl-helper.env ROOT_BACKUP_DIR/ustl-helper.env.bak-$(date +%Y%m%d%H%M%S)`（保持 0600），回滚时恢复该文件、保持 `root:root 0600` 并 `systemctl restart ustl-helper`。不要把备份发到聊天或复制进仓库。
 
 ### 6.3 未来 443 分流切换的回滚（当前尚未切换）
 
 切换前必须：
 
-1. 备份 `/opt/sunrun/saas/app.py`、`/opt/sunrun/.env`、`/etc/systemd/system/sunrun-saas-ssl443.service` 以及新代理配置；记录当前 main 证书路径与 `sunrun-saas-ssl443` 运行状态。
+1. 备份 `MAIN_SITE_APP`、`MAIN_SITE_ENV`、`/etc/systemd/system/sunrun-saas-ssl443.service` 以及新代理配置；记录当前 main 证书路径与 `sunrun-saas-ssl443` 运行状态。
 2. 切换后若主站 443 异常或证书不匹配：停止新代理，恢复原 `sunrun-saas-ssl443.service` 配置与端口 443，`systemctl daemon-reload && systemctl restart sunrun-saas-ssl443`，确认 `https://fwyl.asia`（443）与 `https://fwyl.asia:8443` 恢复 200，再检查 `ustl-edge` 与 `ustl-helper` 未受影响。
 3. 如需撤销公网子域：删除阿里云 DNS 中 `ustl` 的 A 记录并等待 TTL 600 过期；保留 `/etc/ustl-tls` 证书与 `ustl-edge` 本机服务不影响主站。主站证书 `/etc/letsencrypt` 与既有续期任务始终不要删除或覆盖。
 
