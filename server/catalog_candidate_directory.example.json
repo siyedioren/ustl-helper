@@ -1,0 +1,181 @@
+{
+  "_note": "名录候选示例（仅供 server/catalog_diff.py 校验演示，不是线上数据）。本文件只提供 site 类别（未提供的 phone/map/life 保持不变）；“示例网站（校验演示，勿发布）”使用保留域名 example.invalid，仅用于演示新增差异，禁止发布。其余扩充方向只在 pending 中列为待核实事项，不编造电话、网址或坐标。",
+  "site": [
+    [
+      "辽宁科技大学官网",
+      "辽宁科技大学官网",
+      {
+        "url": "https://www.ustl.edu.cn/"
+      }
+    ],
+    [
+      "教务处",
+      "教务处",
+      {
+        "url": "https://jwc.ustl.edu.cn/"
+      }
+    ],
+    [
+      "图书馆",
+      "图书馆",
+      {
+        "url": "https://lib.ustl.edu.cn/"
+      }
+    ],
+    [
+      "学生处",
+      "学生处",
+      {
+        "url": "https://xsc.ustl.edu.cn/"
+      }
+    ],
+    [
+      "团委",
+      "团委",
+      {
+        "url": "https://tw.ustl.edu.cn/"
+      }
+    ],
+    [
+      "教务系统",
+      "教务系统",
+      {
+        "url": "http://ustl.jw.chaoxing.com"
+      }
+    ],
+    [
+      "学习通",
+      "学习通",
+      {
+        "url": "https://www.chaoxing.com/"
+      }
+    ],
+    [
+      "知网",
+      "知网",
+      {
+        "url": "https://www.cnki.net/"
+      }
+    ],
+    [
+      "万方数据",
+      "万方数据",
+      {
+        "url": "https://www.wanfangdata.com.cn/"
+      }
+    ],
+    [
+      "维普网",
+      "维普网",
+      {
+        "url": "http://www.cqvip.com/"
+      }
+    ],
+    [
+      "校园网认证",
+      "校园网认证",
+      {
+        "url": "https://auth.ustl.edu.cn/"
+      }
+    ],
+    [
+      "一卡通查询",
+      "一卡通查询",
+      {
+        "url": "https://ecard.ustl.edu.cn/"
+      }
+    ],
+    [
+      "宿舍报修",
+      "宿舍报修",
+      {
+        "url": "https://hq.ustl.edu.cn/repair"
+      }
+    ],
+    [
+      "快递查询",
+      "快递查询",
+      {
+        "url": "https://www.kuaidi100.com/"
+      }
+    ],
+    [
+      "四六级报名",
+      "四六级报名",
+      {
+        "url": "https://cet-bm.neea.edu.cn/"
+      }
+    ],
+    [
+      "计算机二级",
+      "计算机二级",
+      {
+        "url": "https://ncre-bm.neea.edu.cn/"
+      }
+    ],
+    [
+      "普通话报名",
+      "普通话报名",
+      {
+        "url": "https://bm.cltt.org/"
+      }
+    ],
+    [
+      "教资报名",
+      "教资报名",
+      {
+        "url": "https://ntce.neea.edu.cn/"
+      }
+    ],
+    [
+      "研招网",
+      "研招网",
+      {
+        "url": "https://yz.chsi.com.cn/"
+      }
+    ],
+    [
+      "学信网",
+      "学信网",
+      {
+        "url": "https://www.chsi.com.cn/"
+      }
+    ],
+    [
+      "全国征兵网",
+      "全国征兵网",
+      {
+        "url": "https://www.gfbzb.gov.cn/"
+      }
+    ],
+    [
+      "示例网站（校验演示，勿发布）",
+      "示例网站（校验演示，勿发布）",
+      {
+        "url": "https://example.invalid/"
+      }
+    ]
+  ],
+  "pending": [
+    {
+      "kind": "phone",
+      "title": "补充校内常用公开电话（如快递驿站、图书馆、体育馆等）",
+      "status": "待核实公开来源后再录入号码，不编造号码"
+    },
+    {
+      "kind": "site",
+      "title": "补充学院、招生、就业、一卡通充值等官方站点",
+      "status": "待核实学校官网公开链接后再录入 URL，不编造网址"
+    },
+    {
+      "kind": "map",
+      "title": "补充或校正校园建筑与房间位置",
+      "status": "待现场或公开地图核实 GCJ-02 坐标"
+    },
+    {
+      "kind": "life",
+      "title": "补充校园周边商家",
+      "status": "待核实地址、GCJ-02 坐标与可公开的联系方式"
+    }
+  ]
+}

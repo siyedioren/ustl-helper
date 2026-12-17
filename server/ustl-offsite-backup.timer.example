@@ -1,0 +1,10 @@
+# 示例定时器：每天在同机备份（03:25）之后运行异地备份上传（未安装、未启用）
+[Unit]
+Description=Daily USTL offsite backup upload (EXAMPLE, disabled)
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

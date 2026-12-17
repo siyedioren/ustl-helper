@@ -1,0 +1,22 @@
+# 示例单元：异地备份上传（未安装、未启用；主人确定目标与凭据后再评估启用）
+# 安装前需先确认：/etc/ustl-helper-offsite-backup.conf 与凭据文件权限，
+# 以及运行用户（ustl-helper 或 root）能否读取它们。
+[Unit]
+Description=Upload USTL database backup offsite (EXAMPLE, disabled)
+After=ustl-backup.service
+Requires=ustl-backup.service
+ConditionPathExists=/etc/ustl-helper-offsite-backup.conf
+
+[Service]
+Type=oneshot
+# 若凭据文件由 root 拥有 0600，请改为 User=root 或调整属主/专用子账号；
+# 无论哪种方式都建议保留 ProtectSystem=strict、NoNewPrivileges=yes，并只授予必需路径。
+User=ustl-helper
+Group=ustl-helper
+UMask=0077
+Environment=USTL_OFFSITE_CONFIG=/etc/ustl-helper-offsite-backup.conf
+ExecStart=/usr/bin/python3 /opt/ustl-helper/offsite_backup.py --execute
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
