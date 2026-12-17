@@ -122,6 +122,18 @@ class CatalogFileTest(unittest.TestCase):
             self.assertIs(type(vacationstart), int)
             self.assertTrue(1 <= vacationstart <= weekcount <= 36, (weekcount, vacationstart))
 
+    def test_term_entries_match_official_calendar(self):
+        expected = {
+            "2025-2026学年第一学期": {"startdata": "2025-09-01", "weekcount": 26, "vacationstart": 21},
+            "2025-2026学年第二学期": {"startdata": "2026-03-02", "weekcount": 26, "vacationstart": 21},
+            "2026-2027学年第一学期": {"startdata": "2026-08-31", "weekcount": 26, "vacationstart": 21},
+        }
+        terms = {key: value for key, _, value in self.catalog["term"]}
+        self.assertEqual(set(terms), set(expected))
+        for key, fields in expected.items():
+            with self.subTest(term=key):
+                self.assertEqual({k: terms[key][k] for k in fields}, fields)
+
 
 class CatalogScriptTest(unittest.TestCase):
     @classmethod

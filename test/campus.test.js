@@ -12,17 +12,42 @@ test("本地地图和导览的编号完全对应，坐标使用导航数据", ()
 test.each([["1号楼",50],["1楼",50],["11号楼",35],["外国语",51],["龙源 g座",1],["篮球馆",33]])("可搜索 %s", (query,id) => {
   expect(mergeCampus([]).buildings.filter(b=>matchesPlace(b,query)).map(b=>b.id)).toEqual([id]);
 });
-test("内置校历包含教务处 2026-2027学年第一学期教学校历且学期区间不重叠", () => {
+test("内置校历与教务处官方 2025-2026、2026-2027 校历一致且学期区间不重叠", () => {
   const terms = mergeCampus([]).terms;
   expect(terms.map(t => t.term)).toEqual([
     "2026-2027学年第一学期",
     "2025-2026学年第二学期",
     "2025-2026学年第一学期",
   ]);
-  expect(terms[0]).toMatchObject({
+  expect(terms[0]).toEqual({
+    term: "2026-2027学年第一学期",
+    shortName: "第一学期",
     startdata: "2026-08-31",
     weekcount: 26,
     vacationstart: 21,
+  });
+  expect(terms[1]).toEqual({
+    term: "2025-2026学年第二学期",
+    shortName: "第二学期",
+    startdata: "2026-03-02",
+    weekcount: 26,
+    vacationstart: 21,
+  });
+  expect(terms[2]).toEqual({
+    term: "2025-2026学年第一学期",
+    shortName: "第一学期",
+    startdata: "2025-09-01",
+    weekcount: 26,
+    vacationstart: 21,
+  });
+  const endDates = Object.fromEntries(terms.map(t => [
+    t.term,
+    new Date(Date.parse(t.startdata + "T00:00:00Z") + (t.weekcount * 7 - 1) * 86400000).toISOString().slice(0, 10),
+  ]));
+  expect(endDates).toEqual({
+    "2025-2026学年第一学期": "2026-03-01",
+    "2025-2026学年第二学期": "2026-08-30",
+    "2026-2027学年第一学期": "2027-02-28",
   });
   const ranges = terms.map(t => {
     const start = Date.parse(t.startdata + "T00:00:00Z");
