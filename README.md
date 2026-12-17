@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/TypeScript-5.1-3178c6" alt="TypeScript 5.1">
   <img src="https://img.shields.io/badge/后端-FastAPI-009688" alt="FastAPI">
   <img src="https://img.shields.io/badge/数据库-SQLite-003b57" alt="SQLite">
+  <img src="https://img.shields.io/badge/license-MIT-green" alt="License: MIT">
 </p>
 
 ---
@@ -221,7 +222,9 @@ python3 server/import_exams.py --db /tmp/ustl-import-dryrun.db --dry-run
 
 ## 许可证
 
-许可证待维护者决定。当前仅供学习交流使用，转载请注明出处。
+本项目代码采用 [MIT License](./LICENSE) 发布，Copyright (c) 2026 siyedioren。
+
+第三方依赖仍遵循各自许可证；微信平台素材、校园数据及其他第三方内容不因本项目的 MIT 许可证而自动适用，请遵循原权利人的授权与使用条款。
 
 ---
 

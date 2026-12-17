@@ -7,6 +7,7 @@
 - **前端与构建**：Taro 3.6.19 + React 17 + TypeScript 5.1 + Zustand；`TARO_APP_API_BASE` 支持通过环境文件/构建命令注入并在生产/预览环境校验 HTTPS；新增 GitHub Actions 工作流 [`.github/workflows/taro-build.yml`](.github/workflows/taro-build.yml)，自动构建微信小程序产物并校验 AppID/API 地址后上传 artifact。
 - **依赖与安全修复**：`server/requirements.lock` 使用带 SHA-256 hash 的锁定版本（要求 Python ≥ 3.11），服务器切换至独立 CPython 3.12.16 运行时并升级 `pillow==13.0.0`，修复 `pillow==12.3.0` 的已知漏洞；新增 HTTPS/SNI 入口与安全响应头、管理接口鉴权与限流、`PANEL_KEY` 弱值告警、头像每日配额/替换清理、管理员删除头像能力，并清理旧云函数中的真实管理员 OpenID（工作树与全部 git 历史已替换为占位符 `REPLACE_WITH_ADMIN_OPENID`；旧 tag `v2.0.1` 已随历史改写重新指向，外部 fork/缓存需另行处理）。
 - **文档与运维**：补充部署/HTTPS、上线检查清单、依赖审计、构建与依赖、数据库迁移、备份与恢复、安全审查、配置清理、校园数据维护与历史决策文档；提供部署预检脚本 `server/deploy.sh`（`--check` 只读模式）与恢复演练脚本。
+- **许可证**：项目代码采用 [MIT License](./LICENSE) 发布（`Copyright (c) 2026 siyedioren`）；第三方依赖与平台素材/数据仍遵循各自条款。
 
 ### 验证范围（已记录）
 - 本地：`npx tsc --noEmit` 通过；Jest 5 个套件 36 项通过；后端测试在临时 SQLite 上运行通过（含 API、备份、迁移、考试导入、名录导出）。
