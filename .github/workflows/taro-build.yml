@@ -75,6 +75,20 @@ jobs:
           echo "node=$(node -v) npm=$(npm -v)"
           echo "dist files=$(find dist -type f | wc -l)"
           sha256sum dist/app.js dist/app.json dist/app.wxss dist/project.config.json
+          {
+            echo "## Taro weapp build verification"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- node: \`$(node -v)\`, npm: \`$(npm -v)\`"
+            echo "- deps: npm ci --legacy-peer-deps (lockfile)"
+            echo "- dist files: \`$(find dist -type f | wc -l)\`"
+            echo "- dist/project.config.json appid: \`$(node -p "require('./dist/project.config.json').appid")\`"
+            echo "- production API host: \`https://ustl.fwyl.asia\` present"
+            echo "- forbidden hosts (localhost / 127.0.0.1 / api.example.com): none"
+            echo "- sha256:"
+            echo '```'
+            sha256sum dist/app.js dist/app.json dist/app.wxss dist/project.config.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload dist artifact
         uses: actions/upload-artifact@v4
