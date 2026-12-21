@@ -31,7 +31,7 @@
 
 .photo-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -39,7 +39,7 @@
   background: var(--color-bg-1);
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  min-width: 0;
 }
 
 .photo-image {
@@ -101,6 +101,7 @@
   border-radius: 12px;
   padding: 16px;
   width: 100%;
+  box-sizing: border-box;
   max-height: 80vh;
   overflow-y: auto;
 }

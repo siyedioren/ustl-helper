@@ -4,6 +4,8 @@
 }
 
 .detail-image {
+  min-height: 160px;
+  background: var(--color-fill-2);
   width: 100%;
   display: block;
 }
@@ -21,6 +23,8 @@
 }
 
 .detail-meta {
+  flex-wrap: wrap;
+  word-break: break-all;
   display: flex;
   justify-content: space-between;
   align-items: center;

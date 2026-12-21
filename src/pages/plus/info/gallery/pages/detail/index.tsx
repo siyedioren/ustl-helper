@@ -1,6 +1,7 @@
 import "./index.scss";
 
-import { Image, Text, View } from "@tarojs/components";
+import { PhotoImage } from "../../photos";
+import { Button, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 
 interface Photo {
@@ -20,10 +21,11 @@ export default function GalleryDetail() {
     photo = null;
   }
 
-  if (!photo) {
+  if (!photo || typeof photo.image !== "string" || !photo.image.trim()) {
     return (
       <View className="detail-page">
         <Text className="detail-empty">照片信息不存在</Text>
+        <Button className="station-retry" onClick={() => Taro.redirectTo({ url: "/pages/plus/info/gallery/index" })}>返回相册</Button>
       </View>
     );
   }
@@ -34,7 +36,7 @@ export default function GalleryDetail() {
 
   return (
     <View className="detail-page">
-      <Image className="detail-image" src={photo.image} mode="widthFix" />
+      <PhotoImage className="detail-image" src={photo.image} full />
       <View className="detail-info">
         {photo.caption && <Text className="detail-caption">{photo.caption}</Text>}
         <View className="detail-meta">

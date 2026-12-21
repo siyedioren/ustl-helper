@@ -8,19 +8,10 @@ import { useState } from "react";
 import { Nav } from "@/utils/nav";
 import { Toast } from "@/utils/toast";
 
-interface Photo {
-  _id?: string;
-  image: string;
-  caption?: string;
-  author?: string;
-  status?: string;
-  createTime?: any;
-}
+import { PhotoFooter, PhotoImage, usePhotos, type Photo } from "./photos";
 
 export default function GalleryIndex() {
-  const [photos, setPhotos] = useState<Photo[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
+  const page = usePhotos("listApproved");
   const [showSubmit, setShowSubmit] = useState(false);
   const [tempImage, setTempImage] = useState("");
   const [caption, setCaption] = useState("");
@@ -28,30 +19,8 @@ export default function GalleryIndex() {
   const [submitting, setSubmitting] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  const fetchPhotos = (skip = 0) => {
-    if (loading) return;
-    setLoading(true);
-    backend
-      .callFunction({ name: "photoManage", data: { action: "listApproved", skip, limit: 12 } })
-      .then((res: any) => {
-        const result = res.result;
-        if (result && result.code === 0 && Array.isArray(result.data)) {
-          const data = result.data;
-          if (skip === 0) {
-            setPhotos(data);
-          } else {
-            setPhotos((prev) => [...prev, ...data]);
-          }
-          setHasMore(data.length === 12);
-        }
-      })
-      .catch(() => Toast.info("加载失败"))
-      .finally(() => setLoading(false));
-  };
-
   useLoad(() => {
     backend.callFunction({ name: "userStats", data: { action: "pageView", page: "info/gallery" } }).catch(() => {});
-    fetchPhotos(0);
     backend.callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.isAdmin) setIsAdmin(true);
@@ -60,12 +29,13 @@ export default function GalleryIndex() {
   });
 
   useReachBottom(() => {
-    if (hasMore && !loading) fetchPhotos(photos.length);
+    if (page.status === "more") void page.next();
   });
 
   const MAX_SIZE = 1024 * 1024; // 1MB
 
   const handleChooseImage = () => {
+    if (submitting) return;
     Taro.chooseImage({
       count: 1,
       sizeType: ["compressed"],
@@ -81,7 +51,9 @@ export default function GalleryIndex() {
           setTempImage(res.tempFilePaths[0]);
         }
       })
-      .catch(() => {});
+      .catch(error => {
+        if (!/cancel/i.test(error?.errMsg || "")) Toast.info("无法选择图片，请检查相册权限");
+      });
   };
 
   const handleSubmit = () => {
@@ -150,14 +122,10 @@ export default function GalleryIndex() {
         </View>
       </View>
 
-      {photos.length === 0 && !loading && (
-        <View className="empty-text">暂无照片，快来投稿吧～</View>
-      )}
-
       <View className="photo-grid">
-        {photos.map((photo) => (
+        {page.photos.map((photo) => (
           <View key={photo._id} className="photo-card" onClick={() => handleOpenDetail(photo)}>
-            <Image className="photo-image" src={photo.image} mode="aspectFill" lazyLoad />
+            <PhotoImage className="photo-image" src={photo.image} />
             <View className="photo-info">
               <Text className="photo-caption" numberOfLines={1}>{photo.caption}</Text>
               {photo.author && <Text className="photo-author">投稿：{photo.author}</Text>}
@@ -166,13 +134,13 @@ export default function GalleryIndex() {
         ))}
       </View>
 
-      {loading && <View className="loading-text">加载中...</View>}
+      <PhotoFooter page={page} empty="暂无照片，快来投稿吧～" />
 
       {showSubmit && (
-        <View className="submit-mask" onClick={() => setShowSubmit(false)}>
+        <View className="submit-mask" onClick={() => !submitting && setShowSubmit(false)}>
           <View className="submit-panel" onClick={(e) => e.stopPropagation()}>
             <View className="submit-title">投稿校园风光</View>
-            <View className="upload-tip">单张图片建议 ≤ 1MB</View>
+            <View className="upload-tip">每张图片不超过 1MB，说明和昵称必填</View>
           {!tempImage ? (
               <View className="upload-area" onClick={handleChooseImage}>
                 <Text className="upload-plus">+</Text>
@@ -186,6 +154,7 @@ export default function GalleryIndex() {
               <Textarea
                 className="form-input"
                 placeholder="一句话描述这张照片"
+                disabled={submitting}
                 maxlength={50}
                 value={caption}
                 onInput={(e) => setCaption(e.detail.value)}
@@ -196,11 +165,13 @@ export default function GalleryIndex() {
               <Input
                 className="form-input"
                 placeholder="你的名字或昵称"
+                disabled={submitting}
                 maxlength={20}
                 value={author}
                 onInput={(e) => setAuthor(e.detail.value)}
               />
             </View>
+            <Button disabled={submitting} onClick={() => setShowSubmit(false)}>取消投稿</Button>
             <Button className="submit-confirm" type="primary" loading={submitting} disabled={submitting} onClick={handleSubmit}>
               {submitting ? "投稿中" : "确认投稿"}
             </Button>
