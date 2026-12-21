@@ -39,7 +39,8 @@ export default defineAppConfig({
   darkmode: true,
   themeLocation: "theme.json",
   window: {
-    navigationBarTextStyle: "black",
+    // @ts-expect-error Taro 3.6 仅声明 black 和 white，微信在启动时从 theme.json 解析变量。
+    navigationBarTextStyle: "@navText",
     navigationBarTitleText: "了科小站",
     navigationBarBackgroundColor: "@surface",
     backgroundColor: "@page",
