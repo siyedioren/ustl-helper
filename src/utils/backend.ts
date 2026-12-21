@@ -111,9 +111,20 @@ async function requestOnce(name: string, data: object, auth: string) {
   }
 }
 
-async function send(name: string, data: object, auth = "", allowRetry = true): Promise<Payload> {
+function isAnonymous(response: { statusCode: number; data: Payload }) {
+  return response.statusCode === 200 && response.data?.code === 0 &&
+    response.data.isAdmin === false && response.data.openid === "";
+}
+
+async function send(name: string, data: Payload, auth = "", allowRetry = true): Promise<{ result: Payload; auth: string }> {
   const response = await requestOnce(name, data, auth);
-  if (response.statusCode === 401) {
+  let anonymous = name === "checkAdmin" && isAnonymous(response);
+  // 待审列表对过期会话和非管理员均返回 403。只用原令牌查询身份，查询失败保留原错误。
+  if (auth && allowRetry && response.statusCode === 403 &&
+      name === "photoManage" && data.action === "listPending") {
+    anonymous = await requestOnce("checkAdmin", {}, auth).then(isAnonymous, () => false);
+  }
+  if (response.statusCode === 401 || anonymous) {
     if (!auth || token === auth) token = "";
     if (auth && allowRetry && name !== "login") {
       const fresh = await session();
@@ -125,11 +136,11 @@ async function send(name: string, data: object, auth = "", allowRetry = true): P
     if (response.statusCode === 401 && !message) throw new Error("登录状态已失效，请重新登录");
     throw new Error(message || "校园服务暂不可用");
   }
-  return response.data;
+  return { result: response.data, auth };
 }
 
 async function login(code: string) {
-  const result = await send("login", { code }, "", false);
+  const { result } = await send("login", { code }, "", false);
   if (!result.token || !result.openid) throw new Error("微信登录失败");
   token = result.token;
   return result;
@@ -176,8 +187,7 @@ export const backend = {
     const guest = ["newsFetch","homeAggregate","getExams","weather","resolveFiles"].includes(name) ||
       (name === "campus" && data.action === "list") ||
       (name === "photoManage" && data.action === "listApproved");
-    const auth = guest ? "" : await session();
-    const result = await send(name, data, auth);
+    const { result, auth } = await send(name, data, guest ? "" : await session());
     if (name === "photoManage" && data.action === "listPending") {
       await Promise.all((result.data || []).map(async (p: Payload) => {
         if (typeof p.image !== "string" || !p.image.startsWith(API_BASE + "/media/")) return;

@@ -152,3 +152,99 @@ test("uploadFile 沿用返回结构并携带登录态，透传后端错误信息
     backend.uploadFile({ cloudPath: "photos/2.jpg", filePath: "wxfile://tmp2" })
   ).rejects.toThrow("图片不能超过5MB");
 });
+
+test("checkAdmin 返回匿名身份时刷新过期会话，普通用户不会重复登录", async () => {
+  mockLogin.mockResolvedValue({ code: "wx-code" });
+  mockRequest
+    .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, token: "old", openid: "u1" } })
+    .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, isAdmin: false, openid: "" } })
+    .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, token: "new", openid: "u1" } })
+    .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, isAdmin: false, openid: "u1" } });
+  const { backend } = loadBackend({ NODE_ENV: "development", TARO_APP_API_BASE: "https://api.example.com" });
+  const { result } = await backend.callFunction({ name: "checkAdmin" });
+  expect(result.openid).toBe("u1");
+  expect(mockLogin).toHaveBeenCalledTimes(2);
+  expect(mockRequest.mock.calls[3][0].header.Authorization).toBe("Bearer new");
+});
+
+test("listPending 重试后使用新会话下载待审核图片", async () => {
+  const image = "https://api.example.com/media/1";
+  mockLogin.mockResolvedValue({ code: "wx-code" });
+  mockRequest
+    .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, token: "old", openid: "u1" } })
+    .mockResolvedValueOnce({ statusCode: 401, data: {} })
+    .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, token: "new", openid: "u1" } })
+    .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, data: [{ image }] } });
+  mockDownloadFile.mockResolvedValue({ statusCode: 200, tempFilePath: "wxfile://pending" });
+  const { backend } = loadBackend({ NODE_ENV: "development", TARO_APP_API_BASE: "https://api.example.com" });
+  const { result } = await backend.callFunction({ name: "photoManage", data: { action: "listPending" } });
+  expect(mockDownloadFile).toHaveBeenCalledWith({ url: image, header: { Authorization: "Bearer new" } });
+  expect(result.data[0].image).toBe("wxfile://pending");
+});
+
+describe("待审图片 403", () => {
+  const pending = { name: "photoManage", data: { action: "listPending", limit: 50 } };
+  const forbidden = { statusCode: 403, data: { detail: "仅限管理员" } };
+  const anonymous = { statusCode: 200, data: { code: 0, isAdmin: false, openid: "" } };
+  const fresh = { statusCode: 200, data: { code: 0, token: "new", openid: "u1" } };
+  let backend;
+
+  beforeEach(async () => {
+    backend = loadBackend({ NODE_ENV: "development", TARO_APP_API_BASE: "https://api.example.com" }).backend;
+    mockLogin.mockResolvedValue({ code: "wx-code" });
+    mockRequest.mockResolvedValueOnce({ statusCode: 200, data: { code: 0, token: "old", openid: "u1" } });
+    await backend.callFunction({ name: "login", data: { code: "initial" } });
+    mockRequest.mockClear();
+    mockRequest.mockResolvedValueOnce(forbidden);
+  });
+
+  test("原令牌确认匿名后仅重登一次，查询和下载均使用新令牌", async () => {
+    const image = "https://api.example.com/media/1";
+    mockRequest.mockResolvedValueOnce(anonymous).mockResolvedValueOnce(fresh)
+      .mockResolvedValueOnce({ statusCode: 200, data: { code: 0, data: [{ image }] } });
+    mockDownloadFile.mockResolvedValue({ statusCode: 200, tempFilePath: "wxfile://pending" });
+    const { result } = await backend.callFunction(pending);
+    expect(mockLogin).toHaveBeenCalledTimes(1);
+    expect(mockRequest.mock.calls.map(([r]) => [r.url.split("/").pop(), r.header.Authorization, r.data])).toEqual([
+      ["photoManage", "Bearer old", pending.data],
+      ["checkAdmin", "Bearer old", {}],
+      ["login", undefined, { code: "wx-code" }],
+      ["photoManage", "Bearer new", pending.data],
+    ]);
+    expect(mockDownloadFile).toHaveBeenCalledWith({ url: image, header: { Authorization: "Bearer new" } });
+    expect(result.data[0].image).toBe("wxfile://pending");
+  });
+
+  test.each([
+    ["有效非管理员", { statusCode: 200, data: { code: 0, isAdmin: false, openid: "u1" } }],
+    ["身份查询失败", { statusCode: 503, data: {} }],
+    ["身份不完整", { statusCode: 200, data: { code: 0, isAdmin: false } }],
+  ])("%s 时保留原 403，不重登或重放", async (_, check) => {
+    mockRequest.mockResolvedValueOnce(check);
+    await expect(backend.callFunction(pending)).rejects.toThrow("仅限管理员");
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(mockLogin).not.toHaveBeenCalled();
+  });
+
+  test("身份查询网络异常保留原 403", async () => {
+    mockRequest.mockRejectedValueOnce(new Error("timeout"));
+    await expect(backend.callFunction(pending)).rejects.toThrow("仅限管理员");
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(mockLogin).not.toHaveBeenCalled();
+  });
+
+  test("重试仍为 403 时终止，不重复查询身份", async () => {
+    mockRequest.mockResolvedValueOnce(anonymous).mockResolvedValueOnce(fresh).mockResolvedValueOnce(forbidden);
+    await expect(backend.callFunction(pending)).rejects.toThrow("仅限管理员");
+    expect(mockLogin).toHaveBeenCalledTimes(1);
+    expect(mockRequest).toHaveBeenCalledTimes(4);
+    expect(mockDownloadFile).not.toHaveBeenCalled();
+  });
+
+  test("审核写请求遇到 403 不查询身份或重放", async () => {
+    await expect(backend.callFunction({ name: "photoManage", data: { action: "approve", id: "1" } }))
+      .rejects.toThrow("仅限管理员");
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(mockLogin).not.toHaveBeenCalled();
+  });
+});

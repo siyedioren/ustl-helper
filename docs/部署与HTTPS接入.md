@@ -170,17 +170,32 @@ ls -l /etc/ustl-tls/live/ustl.fwyl.asia/
 systemctl list-timers --all --no-pager | grep -E 'ustl-(backup|renew)'
 grep -E '^(authenticator|dns_.*credentials)' /etc/ustl-tls/renewal/ustl.fwyl.asia.conf
 
-# 不重启服务，先做 Nginx 配置语法检查（root）：
-# 证书路径 /run/credentials/... 只有服务运行中的 systemd 命名空间可见，
-# 因此用临时副本替换为证书实际路径与临时运行时目录，再执行 -t。
-tmp=$(mktemp -d)
-sed -e 's#/run/credentials/ustl-edge.service/chain#/etc/ustl-tls/live/ustl.fwyl.asia/fullchain.pem#' \
-    -e 's#/run/credentials/ustl-edge.service/key#/etc/ustl-tls/live/ustl.fwyl.asia/privkey.pem#' \
-    -e "s#/run/ustl-edge#$tmp/run#g" \
-    DEPLOY_DIR/ustl-edge.conf > "$tmp/edge.conf"
-mkdir -p "$tmp/run"
-DEPLOY_DIR/edge/nginx/usr/sbin/nginx -t -c "$tmp/edge.conf" -p "$tmp/run/"
-rm -rf "$tmp"
+# root 直接对生产配置执行 nginx -t 或 -T 可能创建临时目录或将属主改为
+# 编译默认用户（如 nobody），导致 DynamicUser 服务无法写入。-p 不会改写绝对路径。
+# front 和 edge 都应使用副本，替换凭据路径、pid 和所有 *_temp_path 后再检查。
+# 以下子 shell 分别检查两个隔离副本。任一步失败即停止，不要继续重载。
+# 凭据路径按对应 unit 的 LoadCredential 来源替换，不复制密钥。
+(
+  set -eu
+  tmp=$(mktemp -d /tmp/ustl-nginx.XXXXXXXX)
+  trap 'rm -r -- "$tmp"' EXIT
+  for svc in ustl-edge ustl-front; do
+    mkdir "$tmp/$svc"
+    sed -e "s#/run/$svc/#$tmp/$svc/#g" \
+        -e 's#/run/credentials/ustl-edge\.service/chain;#/etc/ustl-tls/live/ustl.fwyl.asia/fullchain.pem;#' \
+        -e 's#/run/credentials/ustl-edge\.service/key;#/etc/ustl-tls/live/ustl.fwyl.asia/privkey.pem;#' \
+        -e 's#/run/credentials/ustl-front\.service/main_chain;#/etc/letsencrypt/live/fwyl.asia/fullchain.pem;#' \
+        -e 's#/run/credentials/ustl-front\.service/main_key;#/etc/letsencrypt/live/fwyl.asia/privkey.pem;#' \
+        -e 's#/run/credentials/ustl-front\.service/ustl_chain;#/etc/ustl-tls/live/ustl.fwyl.asia/fullchain.pem;#' \
+        -e 's#/run/credentials/ustl-front\.service/ustl_key;#/etc/ustl-tls/live/ustl.fwyl.asia/privkey.pem;#' \
+        "DEPLOY_DIR/$svc.conf" > "$tmp/$svc.conf"
+    awk -v prefix="$tmp/$svc/" '
+      /\/run\/(ustl-front|ustl-edge|credentials)\// { exit 1 }
+      $1 == "pid" || $1 ~ /_temp_path$/ { if (index($2, prefix) != 1) exit 1 }
+    ' "$tmp/$svc.conf"
+    DEPLOY_DIR/edge/nginx/usr/sbin/nginx -t -c "$tmp/$svc.conf" -p "$tmp/$svc/"
+  done
+)
 
 # 本机 HTTPS 路由验证（在 ECS 上，root 或普通用户均可）
 R="--resolve ustl.fwyl.asia:18443:127.0.0.1"

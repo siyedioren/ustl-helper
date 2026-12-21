@@ -54,7 +54,7 @@ class CatalogDiffValidationTest(unittest.TestCase):
         catalog_diff.check_term_overlaps(entries["term"], "基准", errors)
         self.assertEqual(errors, [])
         self.assertEqual({k: len(v) for k, v in entries.items()}, {
-            "phone": 4, "map": 84, "life": 5, "site": 21, "term": 2,
+            "phone": 4, "map": 84, "life": 5, "site": 21, "term": 3,
         })
 
         before = hashlib.sha256(CATALOG.read_bytes()).hexdigest()
@@ -70,10 +70,10 @@ class CatalogDiffValidationTest(unittest.TestCase):
         code, out, err = run_main([str(CALENDAR_SAMPLE)])
         self.assertEqual(code, 0, err)
         self.assertIn("状态: 通过", out)
-        self.assertIn("term（校历）: 基准 2 条，候选 3 条；新增 1", out)
+        self.assertIn("term（校历）: 基准 3 条，候选 4 条；新增 1，删除 0，变更 0", out)
         self.assertIn("示例学期（校验演示，非真实校历，勿发布）", out)
         self.assertIn("待确认 1", out)
-        self.assertIn("2026-2027学年第一学期", out)
+        self.assertIn("2026-2027学年第二学期", out)
         self.assertIn("候选未提供，保持不变", out)
 
         code, out, err = run_main([str(DIRECTORY_SAMPLE)])
@@ -234,7 +234,7 @@ class CatalogDiffValidationTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("变更 1", out)
         self.assertIn("2025-2026学年第一学期", out)
-        self.assertIn("weekcount: 20 -> 21", out)
+        self.assertIn("weekcount: 26 -> 21", out)
         self.assertIn("候选未提供，保持不变", out)
 
     def test_output_path_safety_and_temp_output(self):

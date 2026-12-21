@@ -285,9 +285,9 @@ ls /etc/cron.d; grep -rn certbot /etc/cron.d /etc/crontab  # 未见主站 certbo
 - **若决定开放 80（需单独授权和备份）**：
   1. 变更前备份 `ustl-front.conf`、`ustl-front.service`、当前 443/健康检查结果与主站服务状态；
   2. 在 `ustl-front` 中增加独立 `server { listen 80; ... }` 块，按域名做 301 到 `https://$host$request_uri`（明确处理 `fwyl.asia`/`www.fwyl.asia`/`ustl.fwyl.asia`，不影响现有 443 server 块和主站 8443 上游）；不得改主站 `/etc/letsencrypt` 与主站单元；
-  3. 使用现有临时回环/nginx 配置校验方法验证 `nginx -t` 后，再在维护窗口重载/重启 `ustl-front`；同时在阿里云安全组仅新增所需的 TCP 80 入方向规则；
+  3. 按《部署与HTTPS接入》5.2 对隔离配置副本执行 `nginx -t` 后，再在维护窗口重载/重启 `ustl-front`；同时在阿里云安全组仅新增所需的 TCP 80 入方向规则；
   4. 验证三域名 HTTP 301 到 HTTPS、主站 `https://fwyl.asia/` 与 `https://www.fwyl.asia/` 仍 200、`https://ustl.fwyl.asia/health` 仍 200。
-  - **回滚**：恢复备份的 `ustl-front.conf` 并 `nginx -t` 后重启 `ustl-front`；删除安全组新增的 TCP 80 入方向规则；确认 443 主站与 ustl 健康检查恢复 200，未触碰主站 8443 与 `/etc/letsencrypt`。
+  - **回滚**：恢复备份的 `ustl-front.conf`，按《部署与HTTPS接入》5.2 对隔离副本执行 `nginx -t`，通过后重启 `ustl-front`；删除安全组新增的 TCP 80 入方向规则；确认 443 主站与 ustl 健康检查恢复 200，未触碰主站 8443 与 `/etc/letsencrypt`。
 - **若备案无效需换域名**：先由负责人确定新域名与备案信息，再另立变更任务处理 DNS、证书、Nginx、`USTL_URL`、前端构建与微信平台配置；在确定前不要对外宣传或绑定微信合法域名。
 - **可选低优先级**：如确定证书签发只使用特定 CA，可后续评估添加 CAA 记录；当前未配置 CAA，不是阻塞项。
 
