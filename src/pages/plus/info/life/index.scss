@@ -79,13 +79,18 @@
 }
 
 .fav-icon {
-  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  font-size: 23px;
   color: var(--color-text-3);
   line-height: 1;
 }
 
 .fav-active {
-  color: rgb(var(--red-6));
+  color: var(--station-danger, #ab273e);
 }
 
 .card-arrow {
@@ -138,3 +143,5 @@
   color: rgb(var(--blue-6));
   flex: 1;
 }
+.card-title-wrap, .detail-value, .detail-phone { min-width: 0; word-break: break-all; }
+.detail-row { min-height: 44px; align-items: center; }

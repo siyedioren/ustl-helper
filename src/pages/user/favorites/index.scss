@@ -63,3 +63,5 @@
 }
 
 .fav-action { display: block; margin-top: 4px; font-size: 12px; color: rgb(var(--blue-6)); }
+.fav-name { min-width: 0; word-break: break-all; padding: 6px 0; }
+.fav-remove { display: flex; align-items: center; min-height: 44px; padding: 0 6px; color: var(--station-danger, #ab273e); }

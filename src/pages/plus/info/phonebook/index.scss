@@ -116,3 +116,6 @@
   color: var(--color-text-3);
   font-size: 14px;
 }
+.phone-actions { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.phone-number { min-height: 44px; box-sizing: border-box; flex-wrap: wrap; word-break: break-all; }
+.phone-info { min-width: 0; word-break: break-all; }

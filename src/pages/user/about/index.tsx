@@ -12,6 +12,7 @@ const handleCopy = (data: string, label: string) => {
   Taro.setClipboardData({
     data,
     success: () => Toast.info(`${label}已复制`),
+    fail: () => Toast.info("复制失败，请重试"),
   });
 };
 
@@ -34,7 +35,7 @@ export default function AboutIndex() {
           </View>
           <View className="about-row-right">
             <Text className="about-row-value">{REPO_URL}</Text>
-            <Icon type="arrow-right" size={12} color="#c9cdd4" />
+            <Text style={{ flexShrink: 0, color: "var(--station-link)" }}>复制</Text>
           </View>
         </View>
 
@@ -48,7 +49,7 @@ export default function AboutIndex() {
           </View>
           <View className="about-row-right">
             <Text className="about-row-value">1048039233</Text>
-            <Icon type="arrow-right" size={12} color="#c9cdd4" />
+            <Text style={{ flexShrink: 0, color: "var(--station-link)" }}>复制</Text>
           </View>
         </View>
       </View>

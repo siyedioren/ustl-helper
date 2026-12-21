@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Toast } from '@/utils/toast'
 
 import './index.scss'
+import { Retry } from "@/components/request"
 
 interface Exam {
   name: string
@@ -68,10 +69,7 @@ export default function CountdownPage() {
       )}
 
       {error && !loading && (
-        <View className="countdown-error">
-          <Text>考试日期加载失败</Text>
-          <Text className="countdown-retry" onClick={fetchExams}>点击重试</Text>
-        </View>
+        <Retry message="考试日期加载失败" retry={fetchExams} />
       )}
 
       {!loading && !error && exams.length === 0 && (

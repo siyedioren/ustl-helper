@@ -1,5 +1,6 @@
 import { useCampus } from "@/hooks/campus";
 import "./index.scss";
+import { Retry } from "@/components/request";
 
 import { Text, View } from "@tarojs/components";
 import { useState } from "react";
@@ -18,7 +19,7 @@ const TABS = [
 type TabKey = (typeof TABS)[number]["key"];
 
 export default function FavoritesIndex() {
-  const { sites: WEBSITES, life: LIFE_DATA } = useCampus();
+  const { sites: WEBSITES, life: LIFE_DATA, offline, refresh } = useCampus();
   const [active, setActive] = useState<TabKey>("websites");
   const favorites = useStore((state) => state.favorites);
   const toggleWebsite = useStore((state) => state.toggleFavoriteWebsite);
@@ -61,6 +62,7 @@ export default function FavoritesIndex() {
 
   return (
     <View className="fav-page">
+      {offline && <Retry message="同步失败，正在显示已有资料" retry={refresh} />}
       {/* Tab 切换 */}
       <View className="fav-tabs">
         {TABS.map((tab) => (

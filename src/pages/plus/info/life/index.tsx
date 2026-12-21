@@ -1,6 +1,7 @@
 import { backend } from "@/utils/backend";
 import { report, useCampus } from "@/hooks/campus";
 import "./index.scss";
+import { Retry } from "@/components/request";
 
 import { Text, View } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
@@ -18,7 +19,7 @@ const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲", "�
 export default function LifeIndex() {
   const [active, setActive] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
-  const { life: lifeData, byKey } = useCampus();
+  const { life: lifeData, byKey, offline, refresh } = useCampus();
   const favorites = useStore(state => state.favorites.life);
   const toggleFavorite = useStore(state => state.toggleFavoriteLife);
   const addHistory = useStore(state => state.addHistory);
@@ -40,7 +41,7 @@ export default function LifeIndex() {
       longitude: item.longitude,
       name: item.name,
       address: item.address,
-    });
+    }).catch(() => Toast.info("无法打开地图，请复制地址后搜索"));
   };
 
   const handleFavorite = (e: any, name: string) => {
@@ -62,6 +63,7 @@ export default function LifeIndex() {
 
   return (
     <View className="life-page">
+      {offline && <Retry message="同步失败，正在显示已有资料" retry={refresh} />}
       {/* 分类筛选 */}
       <View className="filter-bar">
         {CATEGORIES.map((cat, idx) => (
@@ -80,11 +82,12 @@ export default function LifeIndex() {
 
       {/* 列表 */}
       <View className="life-list">
+        {!filtered.length && <View className="station-status">这个分类暂无地点</View>}
         {filtered.map((item, idx) => {
           const isFav = favorites.includes(item.name);
           const isExpanded = expanded === idx;
           return (
-            <View key={item.name} className="life-card" onClick={() => handleCardClick(idx, item)}>
+            <View key={item.name} className="life-card" aria-expanded={isExpanded} onClick={() => handleCardClick(idx, item)}>
               <View className="card-header">
                 <View className="card-title-wrap">
                   <Text className="card-name">{item.name}</Text>
@@ -97,12 +100,12 @@ export default function LifeIndex() {
                   </View>
                 </View>
                 <View className="card-actions">
-                  <Text
+                  <View role="button" aria-label={(isFav ? "取消收藏" : "收藏") + item.name}
                     className={`fav-icon ${isFav ? "fav-active" : ""}`}
                     onClick={e => handleFavorite(e, item.name)}
                   >
                     {isFav ? "♥" : "♡"}
-                  </Text>
+                  </View>
                   <Text className="card-arrow">{isExpanded ? "▲" : "▼"}</Text>
                 </View>
               </View>
@@ -114,7 +117,7 @@ export default function LifeIndex() {
               {isExpanded && (
                 <View className="card-detail">
                   {byKey.get("life:" + item.name)?.source && <View className="campus-source">来源 · {byKey.get("life:" + item.name)?.source}</View>}
-              <Text className="campus-report" onClick={e => { e.stopPropagation(); report("life", item.name, item.name); }}>地址纠错</Text>
+                  <Text className="campus-report" onClick={e => { e.stopPropagation(); report("life", item.name, item.name); }}>地址纠错</Text>
                   {item.desc && (
                     <View className="detail-row">
                       <Text className="detail-label">简介：</Text>
@@ -125,14 +128,18 @@ export default function LifeIndex() {
                     <Text className="detail-label">地址：</Text>
                     <Text className="detail-value">{item.address}</Text>
                   </View>
+                  <Text className="campus-report" onClick={e => {
+                    e.stopPropagation();
+                    Taro.setClipboardData({ data: item.address }).catch(() => Toast.info("复制失败，请重试"));
+                  }}>复制地址</Text>
                   {item.phone && (
-                    <View className="detail-row" onClick={e => { e.stopPropagation(); if (item.phone) Taro.setClipboardData({ data: item.phone }).then(() => Toast.info("电话已复制")); }}>
+                    <View className="detail-row" onClick={e => { e.stopPropagation(); if (item.phone) Taro.setClipboardData({ data: item.phone }).then(() => Toast.info("电话已复制")).catch(() => Toast.info("复制失败，请重试")); }}>
                       <Text className="detail-label">电话：</Text>
                       <Text className="detail-phone">{item.phone}（点击复制）</Text>
                     </View>
                   )}
                   {item.wechat && (
-                    <View className="detail-row" onClick={e => { e.stopPropagation(); if (item.wechat) Taro.setClipboardData({ data: item.wechat }).then(() => Toast.info("微信已复制")); }}>
+                    <View className="detail-row" onClick={e => { e.stopPropagation(); if (item.wechat) Taro.setClipboardData({ data: item.wechat }).then(() => Toast.info("微信已复制")).catch(() => Toast.info("复制失败，请重试")); }}>
                       <Text className="detail-label">微信：</Text>
                       <Text className="detail-phone">{item.wechat}（点击复制）</Text>
                     </View>
