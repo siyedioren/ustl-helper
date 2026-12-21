@@ -1,6 +1,6 @@
-import { Text, View } from "@tarojs/components";
+import { Button, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import { useState } from "react";
+import { Nav } from "@/utils/nav";
 
 import { Toast } from "@/utils/toast";
 
@@ -21,26 +21,26 @@ const SOURCE_COLORS: Record<string, string> = {
   后勤: "rgb(var(--orange-6))",
 };
 
+export function parseAnnouncement(raw?: string): AnnouncementDetail | null {
+  if (!raw) return null;
+  try {
+    const item = JSON.parse(raw.startsWith("{") ? raw : decodeURIComponent(raw));
+    if (typeof item?.title !== "string" || !item.title.trim()) return null;
+    if (["source", "date", "summary", "content", "url"].some(key =>
+      item[key] != null && typeof item[key] !== "string")) return null;
+    return item;
+  } catch {
+    return null;
+  }
+}
+
 export default function AnnouncementDetail() {
-  const [data, setData] = useState<AnnouncementDetail | null>(null);
-
-  Taro.useLoad((options) => {
-    if (options.data) {
-      try {
-        const parsed = JSON.parse(decodeURIComponent(options.data));
-        setData(parsed);
-      } catch {
-        Toast.info("数据解析失败");
-      }
-    }
-  });
-
+  const data = parseAnnouncement(Taro.useRouter().params.data);
   if (!data) {
-    return (
-      <View className="detail-page">
-        <Text style={{ color: "var(--color-text-3)", fontSize: "14px" }}>加载中...</Text>
-      </View>
-    );
+    return <View className="station-status">
+      公告信息无效或已过期
+      <Button className="station-retry" onClick={() => Nav.redirect("/pages/plus/info/announcements/index")}>返回公告列表</Button>
+    </View>;
   }
 
   return (

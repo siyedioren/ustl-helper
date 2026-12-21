@@ -1,4 +1,5 @@
 import "./index.scss";
+import Taro from "@tarojs/taro";
 
 import { View, Text } from '@tarojs/components'
 import { useState, useMemo, useEffect, useRef } from 'react'
@@ -93,7 +94,14 @@ export default function GpaPage() {
     setStoreCourses(courses)
   }, [courses])
 
-  const handleClear = () => {
+  const handleClear = async () => {
+    const answer = await Taro.showModal({
+      title: "清空全部课程？",
+      content: `将删除${courses.length} 门课程和当前输入，此操作无法撤销。`,
+      confirmText: "清空",
+      confirmColor: "#b52532",
+    }).catch(() => null);
+    if (!answer?.confirm) return;
     setCourses([])
     setName('')
     setCredit('')
@@ -138,7 +146,7 @@ export default function GpaPage() {
             添加课程
           </Button>
           <Button className="btn-clear" onClick={handleClear}>
-            清空
+            清空全部课程
           </Button>
         </View>
       </View>

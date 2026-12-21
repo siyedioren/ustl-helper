@@ -6,3 +6,20 @@
   font-size: 13px;
 }
 .campus-source { color: #526a64; font-size: 12px; margin-top: 5px; word-break: break-all; }
+
+.station-status {
+  text-align: center;
+  padding: 16px;
+  color: var(--color-text-2);
+  background: var(--color-bg-1);
+  border-radius: 16px;
+  word-break: break-all;
+}
+.station-retry {
+  min-height: 44px;
+  margin-top: 8px;
+  line-height: 44px;
+  background: #116957;
+  color: white;
+  border-radius: 12px;
+}

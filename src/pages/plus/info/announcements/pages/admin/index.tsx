@@ -1,6 +1,8 @@
 import { backend } from "@/utils/backend";
 import { Input, Picker, Switch, Text, Textarea, View } from "@tarojs/components";
-import Taro, { useLoad } from "@tarojs/taro";
+import Taro from "@tarojs/taro";
+import { useRequest, fetchList } from "@/hooks/request";
+import { AdminGate, Retry } from "@/components/request";
 import { useState } from "react";
 
 import { Toast } from "@/utils/toast";
@@ -35,49 +37,18 @@ const DEFAULT_FORM: Announcement = {
 };
 
 export default function AdminPage() {
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [forbiddenOpenid, setForbiddenOpenid] = useState("");
-  const [form, setForm] = useState<Announcement>(DEFAULT_FORM);
+  return <AdminGate showId><AnnouncementEditor /></AdminGate>;
+}
+
+function AnnouncementEditor() {
+  const [form, setForm] = useState<Announcement>(() => ({
+    ...DEFAULT_FORM, date: new Date().toISOString().slice(0, 10),
+  }));
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [list, setList] = useState<Announcement[]>([]);
-
-  useLoad(() => {
-    const today = new Date().toISOString().slice(0, 10);
-    setForm(prev => ({ ...prev, date: today }));
-
-    backend.callFunction({ name: "checkAdmin" })
-      .then((res: any) => {
-        if (res.result && res.result.openid) {
-          setForbiddenOpenid(res.result.openid);
-        }
-        if (res.result && res.result.isAdmin) {
-          setIsAdmin(true);
-          fetchList();
-        } else {
-          setIsAdmin(false);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        setIsAdmin(false);
-        setLoading(false);
-      });
-  });
-
-  const fetchList = () => {
-    setLoading(true);
-    backend.callFunction({
-      name: "newsFetch",
-      data: { type: "announcement", category: "全部", skip: 0, limit: 50 },
-    })
-      .then((res: any) => {
-        if (res.result && res.result.code === 0) {
-          setList(res.result.data || []);
-        }
-      })
-      .finally(() => setLoading(false));
-  };
+  const request = useRequest(() => fetchList<Announcement>("newsFetch", {
+    type: "announcement", category: "全部", skip: 0, limit: 50,
+  }));
+  const list = request.data ?? [];
 
   const updateField = <K extends keyof Announcement>(key: K, value: Announcement[K]) => {
     setForm(prev => ({ ...prev, [key]: value }));
@@ -108,7 +79,7 @@ export default function AdminPage() {
           Toast.info(editingId ? "更新成功" : "发布成功");
           setForm({ ...DEFAULT_FORM, date: new Date().toISOString().slice(0, 10) });
           setEditingId(null);
-          fetchList();
+          void request.retry();
         } else {
           Toast.info(res.result?.message || "操作失败");
         }
@@ -146,7 +117,7 @@ export default function AdminPage() {
                 setForm({ ...DEFAULT_FORM, date: new Date().toISOString().slice(0, 10) });
                 setEditingId(null);
               }
-              fetchList();
+              void request.retry();
             } else {
               Toast.info(res2.result?.message || "删除失败");
             }
@@ -160,26 +131,6 @@ export default function AdminPage() {
     setForm({ ...DEFAULT_FORM, date: new Date().toISOString().slice(0, 10) });
     setEditingId(null);
   };
-
-  if (!isAdmin) {
-    return (
-      <View className={styles.forbidden}>
-        {loading ? (
-          <Text>权限校验中...</Text>
-        ) : (
-          <View className={styles.forbiddenContent}>
-            <Text className={styles.forbiddenTitle}>暂无权限访问该页面</Text>
-            {forbiddenOpenid && (
-              <Text className={styles.forbiddenOpenid} selectable>
-                你的 openid：{forbiddenOpenid}
-              </Text>
-            )}
-            <Text className={styles.forbiddenTip}>如需成为管理员，请将 openid 提供给开发者。</Text>
-          </View>
-        )}
-      </View>
-    );
-  }
 
   return (
     <View className={styles.adminPage}>
@@ -284,7 +235,9 @@ export default function AdminPage() {
 
       <View className={styles.listCard}>
         <View className={styles.sectionTitle}>已有公告</View>
-        {list.length === 0 ? (
+        {request.status === "loading" ? <View>加载中…</View>
+          : request.status === "failed" ? <Retry message="公告加载失败" retry={request.retry} />
+          : list.length === 0 ? (
           <View className={styles.noData}>暂无公告</View>
         ) : (
           list.map(item => (

@@ -4,7 +4,8 @@ import { useLoad } from "@tarojs/taro";
 import { useState } from "react";
 
 import { Nav } from "@/utils/nav";
-import { Toast } from "@/utils/toast";
+import { useRequest, fetchList } from "@/hooks/request";
+import { Retry } from "@/components/request";
 
 import "./index.scss";
 
@@ -30,32 +31,18 @@ const CATEGORY_COLORS: Record<string, string> = {
   其他: "rgb(var(--gray-6))",
 };
 
-const FALLBACK_DATA: Announcement[] = [];
+function announcements(category: string) {
+  return fetchList<Announcement>("newsFetch", { type: "announcement", category, skip: 0, limit: 50 });
+}
 
 export default function AnnouncementsIndex() {
   const [active, setActive] = useState(0);
-  const [list, setList] = useState<Announcement[]>(FALLBACK_DATA);
-  const [loading, setLoading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
-
-  const fetchList = (category: string) => {
-    setLoading(true);
-    backend.callFunction({ name: "newsFetch", data: { type: "announcement", category, skip: 0, limit: 50 } })
-      .then((res: any) => {
-        const result = res.result;
-        if (result && result.code === 0 && Array.isArray(result.data)) {
-          setList(result.data);
-        }
-      })
-      .catch(() => {
-        Toast.info("公告加载失败");
-      })
-      .finally(() => setLoading(false));
-  };
+  const request = useRequest(() => announcements(CATEGORIES[active]));
+  const list = request.data ?? [];
 
   useLoad(() => {
     backend.callFunction({ name: "userStats", data: { action: "pageView", page: "info/announcements" } }).catch(() => {});
-    fetchList("全部");
     backend.callFunction({ name: "checkAdmin" })
       .then((res: any) => {
         if (res.result && res.result.isAdmin) setIsAdmin(true);
@@ -65,7 +52,7 @@ export default function AnnouncementsIndex() {
 
   const handleSwitchCategory = (idx: number) => {
     setActive(idx);
-    fetchList(CATEGORIES[idx]);
+    void request.run(() => announcements(CATEGORIES[idx]));
   };
 
   const handleNavDetail = (item: Announcement) => {
@@ -104,12 +91,13 @@ export default function AnnouncementsIndex() {
             <Text className="announcement-summary">{item.summary}</Text>
           </View>
         ))}
-        {loading && (
+        {request.status === "loading" && (
           <View className="loading-text">
             <Text>加载中...</Text>
           </View>
         )}
-        {!loading && list.length === 0 && (
+        {request.status === "failed" && <Retry message="公告加载失败" retry={request.retry} />}
+        {request.status === "ready" && list.length === 0 && (
           <View className="loading-text">
             <Text>暂无公告</Text>
           </View>

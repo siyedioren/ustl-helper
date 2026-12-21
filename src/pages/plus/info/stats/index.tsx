@@ -1,7 +1,7 @@
 import { backend } from "@/utils/backend";
 import { Text, View } from "@tarojs/components";
-import { useLoad } from "@tarojs/taro";
-import { useState } from "react";
+import { useRequest, fetchList } from "@/hooks/request";
+import { AdminGate, Retry } from "@/components/request";
 
 import styles from "./index.module.scss";
 
@@ -20,58 +20,24 @@ interface PageStat {
 }
 
 export default function StatsPage() {
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState<StatsData | null>(null);
-  const [pageStats, setPageStats] = useState<PageStat[]>([]);
+  return <AdminGate><Statistics /></AdminGate>;
+}
 
-  useLoad(() => {
-    backend.callFunction({ name: "checkAdmin" })
-      .then((res: any) => {
-        if (res.result && res.result.isAdmin) {
-          setIsAdmin(true);
-          fetchStats();
-        } else {
-          setIsAdmin(false);
-          setLoading(false);
-        }
-      })
-      .catch(() => {
-        setIsAdmin(false);
-        setLoading(false);
-      });
+function Statistics() {
+  const overview = useRequest<StatsData>(async () => {
+    const { result } = await backend.callFunction({ name: "userStats", data: { action: "stats" } });
+    if (result?.code !== 0 || !result.data) throw new Error("统计加载失败");
+    return result.data;
   });
-
-  const fetchStats = () => {
-    setLoading(true);
-    Promise.all([
-      backend.callFunction({ name: "userStats", data: { action: "stats" } }),
-      backend.callFunction({ name: "userStats", data: { action: "pageStats" } }),
-    ])
-      .then(([statsRes, pageRes]: any) => {
-        if (statsRes.result && statsRes.result.code === 0) {
-          setStats(statsRes.result.data);
-        }
-        if (pageRes.result && pageRes.result.code === 0 && Array.isArray(pageRes.result.data)) {
-          setPageStats(pageRes.result.data.slice(0, 5));
-        }
-      })
-      .finally(() => setLoading(false));
-  };
-
-  if (!isAdmin) {
-    return (
-      <View className={styles.forbidden}>
-        <Text>暂无权限访问该页面</Text>
-      </View>
-    );
-  }
+  const pages = useRequest(() => fetchList<PageStat>("userStats", { action: "pageStats" }));
+  const stats = overview.data;
+  const pageStats = pages.data?.slice(0, 5) ?? [];
 
   return (
     <View className={styles.statsPage}>
       <View className={styles.card}>
         <View className={styles.cardTitle}>用户概览</View>
-        {stats ? (
+        {overview.status === "failed" ? <Retry message="概览加载失败" retry={overview.retry} /> : stats ? (
           <View className={styles.grid}>
             <View className={styles.gridItem}>
               <Text className={styles.gridValue}>{stats.totalUsers}</Text>
@@ -91,13 +57,15 @@ export default function StatsPage() {
             </View>
           </View>
         ) : (
-          <View className={styles.loading}>{loading ? "加载中..." : "暂无数据"}</View>
+          <View className={styles.loading}>加载中…</View>
         )}
       </View>
 
       <View className={styles.card}>
         <View className={styles.cardTitle}>今日页面 TOP5</View>
-        {pageStats.length === 0 ? (
+        {pages.status === "loading" ? <View>加载中…</View>
+          : pages.status === "failed" ? <Retry message="访问排行加载失败" retry={pages.retry} />
+          : pageStats.length === 0 ? (
           <View className={styles.loading}>暂无数据</View>
         ) : (
           pageStats.map((item) => (

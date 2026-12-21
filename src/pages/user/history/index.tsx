@@ -1,4 +1,5 @@
 import "./index.scss";
+import Taro from "@tarojs/taro";
 
 import { Button, Text, View } from "@tarojs/components";
 
@@ -28,7 +29,14 @@ export default function HistoryIndex() {
   const history = useStore((state) => state.history);
   const clearHistory = useStore((state) => state.clearHistory);
 
-  const handleClear = () => {
+  const handleClear = async () => {
+    const answer = await Taro.showModal({
+      title: "清空历史记录？",
+      content: `将删除${history.length} 条历史记录，此操作无法撤销。`,
+      confirmText: "清空",
+      confirmColor: "#b52532",
+    }).catch(() => null);
+    if (!answer?.confirm) return;
     clearHistory();
     Toast.info("历史记录已清空");
   };
