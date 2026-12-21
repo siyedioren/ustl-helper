@@ -1,10 +1,11 @@
 import { withTheme } from "@/components/theme";
 import { View, Button, Input, Picker } from "@tarojs/components";
-import Taro, { useLoad } from "@tarojs/taro";
-import { useState } from "react";
+import Taro from "@tarojs/taro";
+import { useEffect, useState } from "react";
 import { campusCall, invalidateCampus, useCampus } from "@/hooks/campus";
 import type { Kind } from "@/config/campus";
 import "../editor.scss";
+import { AdminGate, Retry } from "@/components/request";
 
 type Ticket = { _id: string; kind: Kind | "other"; title: string; key: string; note: string; created: number };
 type Entry = { kind: Kind; key: string; label: string; data: Record<string, string | number> };
@@ -20,6 +21,10 @@ const fields: Record<Kind, Record<string, string>> = {
 };
 
 function Manage() {
+  return <AdminGate><CampusEditor /></AdminGate>;
+}
+
+function CampusEditor() {
   const campus = useCampus();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [synced, setSynced] = useState(false);
@@ -34,16 +39,16 @@ function Manage() {
 
   const load = async () => {
     try {
+      showError("");
       setTickets(await campusCall<Ticket[]>("inbox"));
       setReady(true);
-      showError("");
-    } catch { showError("无法查看待核实列表，请检查管理员身份和云服务。"); }
+    } catch { showError("待核实列表加载失败，请重试。"); }
   };
-  useLoad(() => {
+  useEffect(() => {
     invalidateCampus();
     void campus.refresh().then(() => setSynced(true));
     void load();
-  });
+  }, []);
 
   const entries: Entry[] = [
     ...campus.phones.map(p => ({ kind:"phone" as const, key:p.name, label:p.name, data:{ phone:p.phone } })),
@@ -106,7 +111,7 @@ function Manage() {
     } finally { setBusy(false); }
   };
 
-  if (!ready || !synced) return <View className="editor"><View className="paper">{error || "正在确认管理权限…"}
+  if (!ready || !synced) return <View className="editor"><View className="paper">{error || "正在加载校园资料…"}
     {error && <Button onClick={load}>重试</Button>}</View></View>;
   return <View className="editor">
     <View className="paper">
@@ -125,14 +130,14 @@ function Manage() {
             onInput={e => fill({...form,[field]:e.detail.value})} />
         </View>)}
         核实来源（公开显示）
-        <Input maxlength={120} placeholder="学校公告标题、日期或实地核实记录" value={source} onInput={e => setSource(e.detail.value)} />
+        <Input maxlength={120} placeholderClass="station-placeholder" placeholder="学校公告标题、日期或实地核实记录" value={source} onInput={e => setSource(e.detail.value)} />
         <Button disabled={busy || campus.offline} onClick={() => handle("save")}>核实并发布</Button>
         {campus.byKey.has(kind + ":" + entry.key) && <Button className="secondary" disabled={busy || campus.offline} onClick={() => handle("reset")}>撤销云端更新</Button>}
       </>}
     </View>
     <View className="heading">待核实 · {tickets.length}{tickets.length === 50 ? "+" : ""}</View>
-    {error && <View className="hint">{error}</View>}
-    {!tickets.length && <View className="paper">暂无待核实的反馈</View>}
+    {error && <Retry message={error} retry={load} />}
+    {!error && !tickets.length && <View className="paper">暂无待核实的反馈</View>}
     {tickets.map(t => {
       const target = entries.find(e => e.kind === t.kind && e.key === t.key);
       return <View key={t._id} className="paper">

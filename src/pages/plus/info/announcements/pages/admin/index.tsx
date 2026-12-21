@@ -144,7 +144,7 @@ function AnnouncementEditor() {
             className={styles.input}
             value={form.title}
             onInput={e => updateField("title", e.detail.value)}
-            placeholder="请输入公告标题"
+            placeholderClass="station-placeholder" placeholder="请输入公告标题"
           />
         </View>
 
@@ -154,7 +154,7 @@ function AnnouncementEditor() {
             className={styles.input}
             value={form.source}
             onInput={e => updateField("source", e.detail.value)}
-            placeholder="如：运营团队、教务处"
+            placeholderClass="station-placeholder" placeholder="如：运营团队、教务处"
           />
         </View>
 
@@ -176,7 +176,7 @@ function AnnouncementEditor() {
             className={styles.input}
             value={form.date}
             onInput={e => updateField("date", e.detail.value)}
-            placeholder="YYYY-MM-DD"
+            placeholderClass="station-placeholder" placeholder="YYYY-MM-DD"
           />
         </View>
 
@@ -187,7 +187,7 @@ function AnnouncementEditor() {
             value={form.summary}
             maxlength={200}
             onInput={e => updateField("summary", e.detail.value)}
-            placeholder="首页公告栏和列表页显示的简短描述"
+            placeholderClass="station-placeholder" placeholder="首页公告栏和列表页显示的简短描述"
           />
         </View>
 
@@ -198,7 +198,7 @@ function AnnouncementEditor() {
             value={form.content}
             maxlength={-1}
             onInput={e => updateField("content", e.detail.value)}
-            placeholder="公告详情页显示的正文内容"
+            placeholderClass="station-placeholder" placeholder="公告详情页显示的正文内容"
           />
         </View>
 
@@ -208,7 +208,7 @@ function AnnouncementEditor() {
             className={styles.input}
             value={form.url}
             onInput={e => updateField("url", e.detail.value)}
-            placeholder="小程序页面路径，如 /pages/..."
+            placeholderClass="station-placeholder" placeholder="小程序页面路径，如 /pages/..."
           />
         </View>
 

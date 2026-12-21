@@ -33,7 +33,7 @@ function Correction() {
         <Button onClick={() => Taro.navigateBack()}>返回</Button>
       </> : <>
         <View className="hint">哪里有误？请写明正确信息和可核实的来源。仅管理员可查看，请勿填写学号、密码或私人联系方式。</View>
-        <Textarea value={note} maxlength={400} disabled={status === "sending"} onInput={e => write(e.detail.value)} placeholder="例如，某办公室搬迁了，门口公告写的是…" />
+        <Textarea value={note} maxlength={400} disabled={status === "sending"} onInput={e => write(e.detail.value)} placeholderClass="station-placeholder" placeholder="例如，某办公室搬迁了，门口公告写的是…" />
         <View className="hint">{note.length} / 400　至少填写 4 个字</View>
         <Button disabled={note.trim().length < 4 || status === "sending"} loading={status === "sending"} onClick={submit}>提交纠错</Button>
         {status === "failed" && <View className="hint">{error}

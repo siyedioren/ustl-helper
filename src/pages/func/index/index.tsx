@@ -73,7 +73,7 @@ function Func() {
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/tools/gpa/index")}>
             <View className="station-icon"><Icon type="calc" size={23} /></View>
-            <View className={styles.text}>GPA计算器</View>
+            <View className={styles.text}>算绩点</View>
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/tools/countdown/index")}>
             <View className="station-icon"><Icon type="timer" size={23} /></View>

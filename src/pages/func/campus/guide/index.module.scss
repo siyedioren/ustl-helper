@@ -6,6 +6,7 @@
   height: 100vh;
 }
 .guide > view, .tabBar { flex-shrink: 0; }
+.sync { padding: 12px; color: var(--station-link); }
 .busLink { padding: 11px 0 11px 10px; color: var(--station-link, #116957); }
 /* 搜索框 */
 .searchBox {
@@ -124,6 +125,7 @@
 
 /* 标记点 */
 .marker {
+  padding: 10px;
   position: absolute;
   transform: translate(-50%, -50%);
   z-index: 2;

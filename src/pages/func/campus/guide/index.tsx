@@ -36,7 +36,7 @@ function GuideIndex() {
     return () => Taro.offWindowResize(resize);
   }, []);
 
-  const { buildings } = useCampus();
+  const { buildings, offline, refresh } = useCampus();
   const filteredData = useMemo(() => {
     const data = GUIDE_CONFIG[activeTab].data.map(item => ({
       ...item, name: buildings.find(b => b.id === item.id)?.name || item.name,
@@ -80,7 +80,7 @@ function GuideIndex() {
         <Input
           className={styles.searchInput}
           type="text"
-          placeholder="搜索建筑名称"
+          placeholderClass="station-placeholder" placeholder="搜索建筑名称"
           value={searchKeyword}
           onInput={onSearchInput}
         />
@@ -158,6 +158,7 @@ function GuideIndex() {
         )}
       </View>
 
+      {offline && <View role="button" className={styles.sync} onClick={refresh}>地点同步失败，正在显示已有资料。点击重试</View>}
       {/* 建筑列表 */}
       <ScrollView
         scrollY

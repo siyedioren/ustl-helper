@@ -86,14 +86,14 @@ function WebsitesPage() {
                 <Text className="website-desc">{item.desc}</Text>
                 <Text className="website-url">{item.url}</Text>
                 <View className="website-actions">
-                    <Text className="copy-hint">复制网址</Text>
-                    <Text className="campus-report" onClick={e => { e.stopPropagation(); report("site", item.name, item.name); }}>纠错</Text>
-                    <View role="button" aria-label={(isFav ? "取消收藏" : "收藏") + item.name}
-                      className={`fav-icon ${isFav ? "fav-active" : ""}`}
-                      onClick={(e) => handleFavorite(e, item.name)}
-                    >
-                      {isFav ? "♥" : "♡"}
-                    </View>
+                  <Text className="copy-hint">复制网址</Text>
+                  <Text className="campus-report" onClick={e => { e.stopPropagation(); report("site", item.name, item.name); }}>纠错</Text>
+                  <View role="button" aria-label={(isFav ? "取消收藏" : "收藏") + item.name}
+                    className={`fav-icon ${isFav ? "fav-active" : ""}`}
+                    onClick={e => handleFavorite(e, item.name)}
+                  >
+                    {isFav ? "♥" : "♡"}
+                  </View>
                 </View>
                 {byKey.get("site:" + item.name)?.source && <View className="campus-source">来源 · {byKey.get("site:" + item.name)?.source}</View>}
               </View>

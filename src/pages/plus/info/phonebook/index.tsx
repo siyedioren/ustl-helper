@@ -48,7 +48,7 @@ function PhonebookIndex() {
         <Input
           className="search-input"
           type="text"
-          placeholder="搜索部门、分类或号码"
+          placeholderClass="station-placeholder" placeholder="搜索部门、分类或号码"
           value={keyword}
           onInput={(e) => setKeyword(e.detail.value)}
         />

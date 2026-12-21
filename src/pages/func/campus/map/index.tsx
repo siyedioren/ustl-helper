@@ -48,7 +48,7 @@ function Index() {
   return (
     <View className="campus-map">
       <View className="map-query">
-        <Input value={query} placeholder="搜索楼名、楼号或学院" onInput={e => { setQuery(e.detail.value); select(undefined); move(center); }} onConfirm={() => results[0] && focus(results[0])} />
+        <Input value={query} placeholderClass="station-placeholder" placeholder="搜索楼名、楼号或学院" onInput={e => { setQuery(e.detail.value); select(undefined); move(center); }} onConfirm={() => results[0] && focus(results[0])} />
         {query && <Text onClick={() => { setQuery(""); select(undefined); }}>清空</Text>}
       </View>
       <View className="map-tabs">{categories.map(c =>

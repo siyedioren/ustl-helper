@@ -9,6 +9,9 @@
 }
 
 .category-btn {
+  box-sizing: border-box;
+  background: var(--color-fill-2);
+  color: var(--color-text-1);
   margin: 0 !important;
   padding: 12px !important;
   min-height: 44px;

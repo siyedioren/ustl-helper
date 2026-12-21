@@ -66,7 +66,7 @@ function GuideBusDetail() {
         <View>选择时段查看对应站次。实际运营请以学校通知为准。</View>
         <View className={styles.scheduleList}>
           {schedules.map((item, idx) => (
-            <View key={idx} className={styles.scheduleItem} onClick={() => setTrip(idx)}>
+            <View key={idx} className={styles.scheduleItem} role="button" aria-pressed={trip === idx} onClick={() => setTrip(idx)}>
               <View className={styles.scheduleHeader}>
                 <Text className={styles.schedulePeriod}>{trip === idx ? "已选 · " : ""}{item.period}</Text>
                 <Text className={styles.scheduleTime}>

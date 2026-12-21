@@ -117,7 +117,7 @@ function GpaPage() {
           <Input
             className="form-input"
             type="text"
-            placeholder="请输入课程名"
+            placeholderClass="station-placeholder" placeholder="请输入课程名"
             value={name}
             onInput={(e) => setName(e.detail.value)}
           />
@@ -127,7 +127,7 @@ function GpaPage() {
           <Input
             className="form-input"
             type="digit"
-            placeholder="请输入学分"
+            placeholderClass="station-placeholder" placeholder="请输入学分"
             value={credit}
             onInput={(e) => setCredit(e.detail.value)}
           />
@@ -137,7 +137,7 @@ function GpaPage() {
           <Input
             className="form-input"
             type="digit"
-            placeholder="请输入成绩 (0-100)"
+            placeholderClass="station-placeholder" placeholder="请输入成绩 (0-100)"
             value={score}
             onInput={(e) => setScore(e.detail.value)}
           />

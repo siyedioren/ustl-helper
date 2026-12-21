@@ -2,7 +2,7 @@
 
 .funcRow {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .iconBox {
@@ -11,13 +11,9 @@
   flex-direction: column;
   padding: 10px 0;
 
-  :global(.shst-icon) {
-    color: inherit !important;
-    font-size: 27px;
-    margin: 5px 0;
-  }
-
   .text {
+    text-align: center;
+    overflow-wrap: anywhere;
     color: var(--color-text-1);
     font-size: 13px;
   }

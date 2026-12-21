@@ -8,6 +8,7 @@
 .campus-source { color: var(--color-text-3); font-size: 12px; margin-top: 5px; word-break: break-all; }
 
 .station-status {
+  margin-bottom: 12px;
   text-align: center;
   padding: 16px;
   color: var(--color-text-2);
@@ -16,6 +17,10 @@
   word-break: break-all;
 }
 .station-retry {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 10px;
   min-height: 44px;
   margin-top: 8px;
   line-height: 44px;
@@ -68,7 +73,7 @@
   --purple-6: 213, 182, 255;
   --red-6: 255, 167, 172;
 }
-.station-page .campus-report { min-height: 44px; box-sizing: border-box; line-height: 24px; }
+.station-page .campus-report { min-width: 44px; text-align: center; min-height: 44px; box-sizing: border-box; line-height: 24px; }
 .station-page .filter-btn, .station-page .fav-tab { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
 .station-page .filter-btn-active, .station-page .fav-tab-active, .station-page button[type=primary] {
   background: #116957;
@@ -93,3 +98,4 @@
 .station-dark .station-png { filter: invert(1); mix-blend-mode: screen; }
 .station-dark .station-icon .station-png { filter: none; mix-blend-mode: multiply; }
 .station-page .a-link { color: var(--station-link); }
+.station-page .station-placeholder { color: var(--color-text-3); opacity: 1; }

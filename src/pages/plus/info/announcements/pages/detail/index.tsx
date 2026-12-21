@@ -71,9 +71,9 @@ function AnnouncementDetail() {
         <View className="detail-card">
           <View className="detail-link-btn" onClick={() => {
             if (data.url.startsWith("http")) {
-              Taro.setClipboardData({ data: data.url, success: () => Toast.info("链接已复制") });
+              Taro.setClipboardData({ data: data.url, success: () => Toast.info("链接已复制"), fail: () => Toast.info("复制失败，请重试") });
             } else {
-              Taro.navigateTo({ url: data.url });
+              Taro.navigateTo({ url: data.url }).catch(() => Toast.info("无法打开该链接"));
             }
           }}>
             {data.url.startsWith("http") ? "复制链接" : "查看详情"}

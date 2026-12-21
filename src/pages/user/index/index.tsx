@@ -162,7 +162,7 @@ function User() {
             <Input
               className={styles.nicknameInput}
               type="nickname"
-              placeholder="请输入昵称"
+              placeholderClass="station-placeholder" placeholder="请输入昵称"
               value={tempNickname}
               onBlur={(e) => setTempNickname(e.detail.value)}
             />
@@ -210,7 +210,7 @@ function User() {
         <View className={styles.entryList}>
           <View className={styles.entryItem} onClick={() => Nav.to("/pages/user/favorites/index")}>
             <View className={styles.entryLeft}>
-              <View className={styles.entryIcon} style={{ background: "rgb(var(--arcoblue-1))" }}>
+              <View className={styles.entryIcon} style={{ background: "var(--station-soft)" }}>
                 <Icon type="shujia" size={20} color="rgb(var(--arcoblue-6))" />
               </View>
               <Text className={styles.entryLabel}>我的收藏</Text>
@@ -219,7 +219,7 @@ function User() {
           </View>
           <View className={styles.entryItem} onClick={() => Nav.to("/pages/user/history/index")}>
             <View className={styles.entryLeft}>
-              <View className={styles.entryIcon} style={{ background: "rgb(var(--green-1))" }}>
+              <View className={styles.entryIcon} style={{ background: "var(--station-soft)" }}>
                 <Icon type="jihua" size={20} color="rgb(var(--green-6))" />
               </View>
               <Text className={styles.entryLabel}>浏览历史</Text>
@@ -228,7 +228,7 @@ function User() {
           </View>
           <View className={styles.entryItem} onClick={() => Nav.to("/pages/plus/tools/gpa/index")}>
             <View className={styles.entryLeft}>
-              <View className={styles.entryIcon} style={{ background: "rgb(var(--orange-1))" }}>
+              <View className={styles.entryIcon} style={{ background: "var(--station-soft)" }}>
                 <Icon type="grade" size={20} color="rgb(var(--orange-6))" />
               </View>
               <Text className={styles.entryLabel}>GPA计算器</Text>

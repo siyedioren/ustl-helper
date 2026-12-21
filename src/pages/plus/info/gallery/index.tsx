@@ -142,7 +142,7 @@ function GalleryIndex() {
           <View className="submit-panel" onClick={(e) => e.stopPropagation()}>
             <View className="submit-title">投稿校园风光</View>
             <View className="upload-tip">每张图片不超过 1MB，说明和昵称必填</View>
-          {!tempImage ? (
+            {!tempImage ? (
               <View className="upload-area" onClick={handleChooseImage}>
                 <Text className="upload-plus">+</Text>
                 <Text className="upload-hint">点击选择图片</Text>
@@ -154,7 +154,7 @@ function GalleryIndex() {
               <Text className="form-label">图片说明</Text>
               <Textarea
                 className="form-input"
-                placeholder="一句话描述这张照片"
+                placeholderClass="station-placeholder" placeholder="一句话描述这张照片"
                 disabled={submitting}
                 maxlength={50}
                 value={caption}
@@ -165,7 +165,7 @@ function GalleryIndex() {
               <Text className="form-label">作者昵称</Text>
               <Input
                 className="form-input"
-                placeholder="你的名字或昵称"
+                placeholderClass="station-placeholder" placeholder="你的名字或昵称"
                 disabled={submitting}
                 maxlength={20}
                 value={author}

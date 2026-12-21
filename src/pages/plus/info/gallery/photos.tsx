@@ -17,21 +17,27 @@ export function usePhotos(action: "listPending" | "listApproved") {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [status, setStatus] = useState<"loading" | "failed" | "more" | "end">("loading");
   const busy = useRef(false);
+  const mounted = useRef(true);
   const next = async () => {
     if (busy.current || status === "end") return;
     busy.current = true;
     setStatus("loading");
     try {
       const batch = await fetchList<Photo>("photoManage", { action, skip: photos.length, limit });
+      if (!mounted.current) return;
       setPhotos(previous => previous.concat(batch));
       setStatus(batch.length === limit ? "more" : "end");
     } catch {
-      setStatus("failed");
+      if (mounted.current) setStatus("failed");
     } finally {
       busy.current = false;
     }
   };
-  useEffect(() => { void next(); }, []);
+  useEffect(() => {
+    mounted.current = true;
+    void next();
+    return () => { mounted.current = false; };
+  }, []);
   return { photos, status, next };
 }
 

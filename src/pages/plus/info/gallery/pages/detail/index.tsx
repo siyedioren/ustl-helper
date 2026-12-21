@@ -17,12 +17,14 @@ function GalleryDetail() {
   const { data } = Taro.useRouter().params;
   let photo: Photo | null = null;
   try {
-    if (data) photo = JSON.parse(decodeURIComponent(data));
+    if (data) photo = JSON.parse(data.startsWith("{") ? data : decodeURIComponent(data));
   } catch (e) {
     photo = null;
   }
 
-  if (!photo || typeof photo.image !== "string" || !photo.image.trim()) {
+  if (!photo || typeof photo.image !== "string" || !photo.image.trim()
+    || (photo.caption != null && typeof photo.caption !== "string")
+    || (photo.author != null && typeof photo.author !== "string")) {
     return (
       <View className="detail-page">
         <Text className="detail-empty">照片信息不存在</Text>
