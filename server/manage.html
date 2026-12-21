@@ -9,6 +9,20 @@ section,article{background:white;border:1px solid #dbe8e3;border-radius:15px;pad
 input,textarea,select,button{font:inherit;border-radius:9px;border:1px solid #c9d9d4;padding:9px 12px;max-width:100%}
 label{display:block;margin:10px 0}input,textarea,select{display:block;width:100%}button{cursor:pointer;color:white;background:#126856;border:0;margin:4px 6px 4px 0}nav button,button.alt{background:#e0eee9;color:#155846}button.active{color:white;background:#126856}
 img{max-width:100%;max-height:280px;display:block}#msg{color:#983d19}strong{display:block;font-size:24px}.line div{flex:1;padding:16px;background:#e9f4ef;border-radius:10px}
+button{min-height:44px}button:disabled{opacity:.66;cursor:wait}
+:focus-visible{outline:3px solid #2a937d;outline-offset:3px}
+.notice,.preview{padding:12px;background:#e9f4ef;border-radius:12px;overflow-wrap:anywhere}
+.preview{min-height:160px;display:grid;place-items:center;margin-bottom:12px}
+.preview img{width:100%;height:240px;object-fit:contain}
+.error{color:#983d19;display:block}
+@media(max-width:420px){section{padding:14px}nav{gap:4px}.line div{flex-basis:40%;min-width:0;padding:10px}h1{font-size:21px}}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark}body{background:#0f211e;color:#eef9f5}
+ section,article{background:#19332e;border-color:#41635b}small{color:#b4ccc5}
+ input,textarea,select{background:#102723;color:inherit;border-color:#52776e}
+ nav button,button.alt,.line div,.notice,.preview{background:#24483f;color:#d6f8ef}
+ button.active{background:#86ecd0;color:#143d36}#msg,.error{color:#ffbda3}
+}
 </style>
 <header><h1>了科小站 <small>校园管理</small></h1><button id="out" hidden>退出</button></header>
 <form id="login"><section><label>管理员访问密钥<input type="password" id="key" required autocomplete="off"></label><button>进入管理后台</button></section></form>
@@ -19,48 +33,154 @@ let key='',category='数据概览'
 const kinds={phone:'电话簿',site:'网站',life:'周边生活',map:'校园地图',term:'校历'}
 const labels={name:'地点名称',phone:'公开号码',url:'网址',address:'地址',latitude:'纬度',longitude:'经度',term:'学期',startdata:'首周周一 YYYY-MM-DD',weekcount:'总周数',vacationstart:'放假起始周',source:'核实来源',title:'标题',summary:'摘要',content:'正文',date:'日期',category:'公告类别',uid:'微信 OpenID'}
 function el(parent,tag,text=''){let e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
-function button(parent,title,fn){let b=el(parent,'button',title);b.type='button';b.onclick=async()=>{b.disabled=true;$('#msg').textContent='';try{await fn()}catch(e){fail(e)}finally{b.disabled=false}};return b}
+function button(parent,title,fn){
+ const b=el(parent,'button',title)
+ b.type='button'
+ b.onclick=async()=>{
+  b.disabled=true
+  b.nextElementSibling?.matches('.error') && b.nextElementSibling.remove()
+  try{await fn()}catch(e){
+   if(b.isConnected){
+    const msg=document.createElement('span')
+    msg.className='error'
+    msg.setAttribute('role','alert')
+    msg.textContent=e.message||'操作失败，请重试'
+    b.after(msg)
+   }
+  }finally{b.disabled=false}
+ }
+ return b
+}
 function fail(e){$('#msg').textContent=e.message}
 function input(parent,k,value=''){let label=el(parent,'label',labels[k]||k),i=el(label,k==='content'?'textarea':'input');i.value=value;return i}
 function editor(box,values){let fields=Object.entries(values).map(([k,v])=>[k,input(box,k,v),typeof v]);return ()=>Object.fromEntries(fields.map(([k,i,t])=>[k,t==='number'&&i.value.trim()?Number(i.value):i.value.trim()]))}
-async function api(name,body={}){let r=await fetch('/api/'+name,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)});let d=await r.json();if(!r.ok)throw Error(d.detail||'请求失败');return d.data}
-async function change(name,body){if(!confirm('确认保存这项操作？'))return;await api(name,body);await render()}
-function box(title){let b=el(main,'section');el(b,'h2',title);return b}
+async function api(name,body={},signal){
+ const r=await fetch('/api/'+name,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body),signal})
+ const d=await r.json()
+ if(!r.ok || (d.code!=null && d.code!==0))throw Error(d.detail||d.message||'请求失败')
+ return d.data
+}
+let current
+function preview(parent,photo,signal){
+ const frame=el(parent,'div','等待加载照片')
+ frame.className='preview'
+ let url,observer
+ function release(){
+  if(url)URL.revokeObjectURL(url)
+  url=null
+ }
+ function failed(){
+  release()
+  if(signal.aborted)return
+  frame.textContent='照片加载失败'
+  button(frame,'重试图片',load)
+ }
+ async function load(){
+  observer?.disconnect()
+  frame.textContent='正在加载照片…'
+  try{
+   const response=await fetch('/media/'+encodeURIComponent(photo._id),{headers:{Authorization:'Bearer '+key},signal})
+   if(!response.ok)throw Error()
+   const blob=await response.blob()
+   if(signal.aborted)return
+   frame.replaceChildren()
+   const img=el(frame,'img')
+   img.alt=photo.caption||'校园照片'
+   img.onload=release
+   img.onerror=failed
+   url=URL.createObjectURL(blob)
+   img.src=url
+  }catch{failed()}
+ }
+ signal.addEventListener('abort',()=>{observer?.disconnect();release()},{once:true})
+ if('IntersectionObserver' in window){
+  observer=new IntersectionObserver(entries=>{
+   if(entries.some(entry=>entry.isIntersecting))load()
+  },{rootMargin:'160px'})
+  observer.observe(frame)
+ }else button(frame,'查看图片',load)
+}
 async function render(){
- main.replaceChildren();nav.replaceChildren()
- for(const t of ['数据概览','校园资料','待核实','公告','照片','管理员'])button(nav,t,()=>{category=t;return render()}).className=t===category?'active':''
+ current?.abort()
+ current=new AbortController()
+ const {signal}=current
+ main.replaceChildren()
+ nav.replaceChildren()
+ for(const t of ['数据概览','校园资料','待核实','公告','照片','管理员']){
+  const tab=button(nav,t,()=>{category=t;return render()})
+  if(t===category){tab.className='active';tab.setAttribute('aria-current','page')}
+ }
+ const status=el(main,'div','正在加载'+category+'…')
+ status.className='notice'
+ status.setAttribute('role','status')
+ const fragment=document.createDocumentFragment()
+ try{
+  await populate(fragment,category,signal)
+  if(!signal.aborted)main.replaceChildren(fragment)
+ }catch(e){
+  if(signal.aborted)return
+  status.textContent=category+'加载失败。'+e.message+' '
+  button(status,'重试',render)
+ }
+}
+async function populate(root,category,signal){
+ const loadData=(name,body)=>api(name,body,signal)
+ function box(title){let b=el(root,'section');el(b,'h2',title);return b}
+ async function change(name,body){
+  if(!confirm('确认保存这项操作？'))return
+  // Do not cancel a confirmed mutation or redraw a different tab on completion.
+  await api(name,body)
+  if(!signal.aborted)await render()
+ }
  if(category==='数据概览'){
- let d=await api('userStats',{action:'stats'}),b=box(d.date+' · 访问统计'),row=el(b,'div');row.className='line'
+ let d=await loadData('userStats',{action:'stats'}),b=box(d.date+' · 访问统计'),row=el(b,'div');row.className='line'
  for(const [k,n] of Object.entries({totalUsers:'累计用户',dau:'日活',wau:'周活',mau:'月活'}))el(el(row,'div',n),'strong',d[k])
  let trend=box('最近活跃日');for(const r of d.trend)el(trend,'p',r.day+'　'+r.uv+' 人')
- let pages=box('页面访问');for(const r of await api('userStats',{action:'pageStats'}))el(pages,'p',r.page+'　'+r.pv+' 次 · '+r.uv+' 人')
+ let pages=box('页面访问');for(const r of await loadData('userStats',{action:'pageStats'}))el(pages,'p',r.page+'　'+r.pv+' 次 · '+r.uv+' 人')
  }else if(category==='校园资料'){
- const catalog=await api('admin/catalog'),rows=await api('campus',{action:'list'})
+ const catalog=await loadData('admin/catalog'),rows=await loadData('campus',{action:'list'})
  for(let r of rows){let list=catalog[r.kind],i=list.findIndex(a=>a[0]===r.key);if(i>=0)list[i][2]=r.value;else if(r.kind==='term')list.push([r.key,r.key,r.value])}
  catalog.term.push(['','＋ 新增学期',{term:'',startdata:'',weekcount:0,vacationstart:0}])
- const b=box('按来源核实后发布'),type=el(b,'select'),pick=el(b,'select'),form=el(b,'div')
+ const b=box('按来源核实后发布'),type=el(el(b,'label','资料类型'),'select'),pick=el(el(b,'label','维护条目'),'select'),form=el(b,'div')
  for(let k of Object.keys(kinds))el(type,'option',kinds[k]).value=k
- pick.onchange=()=>{form.replaceChildren();let kind=type.value,[id,,value]=catalog[kind][pick.selectedIndex],r=rows.find(x=>x.kind===kind&&x.key===id)
+ pick.onchange=()=>{form.replaceChildren();let kind=type.value;if(pick.selectedIndex<0){el(form,'p','暂无可维护条目');return}let [id,,value]=catalog[kind][pick.selectedIndex],r=rows.find(x=>x.kind===kind&&x.key===id)
  let read=editor(form,value),source=input(form,'source',r?.source||'')
  button(form,'核实并发布',()=>{let v=read();return change('campus',{action:'save',kind,key:id||v.term,value:v,source:source.value})})
  if(r)button(form,'撤销更新',()=>change('campus',{action:'reset',kind,key:id})).className='alt'}
  type.onchange=()=>{pick.replaceChildren();for(let a of catalog[type.value])el(pick,'option',a[1]);pick.onchange()};type.onchange()
  }else if(category==='待核实'){
- for(let r of await api('campus',{action:'inbox'})){let b=box(r.title);el(b,'small',(kinds[r.kind]||'其他')+' · '+r.key);el(b,'p',r.note);button(b,'标记已处理',()=>change('campus',{action:'close',id:r._id}))}
+ for(let r of await loadData('campus',{action:'inbox'})){let b=box(r.title);el(b,'small',(kinds[r.kind]||'其他')+' · '+r.key);el(b,'p',r.note);button(b,'标记已处理',()=>change('campus',{action:'close',id:r._id}))}
  }else if(category==='公告'){
- for(let p of [{},...await api('newsFetch')]){let b=box(p.title||'新公告'),read=editor(b,{title:p.title||'',source:p.source||'',category:p.category||'通知',summary:p.summary||'',content:p.content||'',date:p.date||''})
+ for(let p of [{},...await loadData('newsFetch')]){let b=box(p.title||'新公告'),read=editor(b,{title:p.title||'',source:p.source||'',category:p.category||'通知',summary:p.summary||'',content:p.content||'',date:p.date||''})
  button(b,'保存公告',()=>change('postManage',{action:p._id?'update':'add',id:p._id,doc:{...p,...read()}}))
  if(p._id)button(b,'删除',()=>change('postManage',{action:'delete',id:p._id})).className='alt'}
  }else if(category==='照片'){
- for(const a of ['listPending','listApproved'])for(let p of await api('photoManage',{action:a})){
+ for(const a of ['listPending','listApproved'])for(let p of await loadData('photoManage',{action:a})){
  let b=box((p.status==='pending'?'待审核':'已通过')+' · '+p.author);el(b,'p',p.caption)
- let res=await fetch('/media/'+p._id,{headers:{Authorization:'Bearer '+key}});let img=el(b,'img');img.src=URL.createObjectURL(await res.blob());img.onload=()=>URL.revokeObjectURL(img.src)
+ preview(b,p,signal)
  for(let [act,label] of p.status==='pending'?[['approve','通过'],['reject','拒绝']]:[['setFeatured',p.featured?'取消首页推荐':'推荐到首页'],['delete','删除']])button(b,label,()=>change('photoManage',{action:act,id:p._id,featured:!p.featured}))
  }
  }else{let b=box('微信管理员'),field=input(b,'uid');button(b,'添加',()=>change('managers',{action:'add',uid:field.value}))
- for(let uid of await api('managers'))button(el(b,'p',uid+'　'),'移除',()=>change('managers',{action:'delete',uid}))}
- if(!main.children.length)box('暂无记录')
+ for(let uid of await loadData('managers'))button(el(b,'p',uid+'　'),'移除',()=>change('managers',{action:'delete',uid}))}
+ if(!root.children.length)box('暂无记录')
 }
-$('#login').onsubmit=async e=>{e.preventDefault();key=$('#key').value;$('#key').value='';try{await api('managers');$('#login').hidden=true;$('#out').hidden=false;$('#msg').textContent='';await render()}catch(e){fail(e)}}
+$('#login').onsubmit=async e=>{
+ e.preventDefault()
+ const submit=$('#login button')
+ if(submit.disabled)return
+ submit.disabled=true
+ key=$('#key').value
+ $('#key').value=''
+ $('#msg').textContent='正在确认权限…'
+ try{
+  await api('managers')
+  $('#login').hidden=true
+  $('#out').hidden=false
+  $('#msg').textContent=''
+  await render()
+ }catch(e){key='';fail(e)}finally{submit.disabled=false}
+}
+window.addEventListener('pagehide',()=>current?.abort())
+window.addEventListener('pageshow',e=>{if(e.persisted && $('#login').hidden)render()})
 $('#out').onclick=()=>location.reload()
 </script></html>
