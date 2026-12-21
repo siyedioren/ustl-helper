@@ -1,17 +1,22 @@
 import { useCampus } from "@/hooks/campus";
 import { Button, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 
 import { Layout } from "@/components/layout";
 
 import { BUILDINGS, BUS_SCHEDULE } from "../../constant";
 import styles from "./index.module.scss";
 
+function decodeLine(value = "") {
+  try { return decodeURIComponent(value); } catch { return ""; }
+}
+
 export default function GuideBusDetail() {
   const { buildings } = useCampus();
   const { line } = Taro.useRouter().params;
-  const lineName = line || "";
+  const [trip, setTrip] = useState(0);
+  const lineName = decodeLine(line);
 
   const schedules = useMemo(
     () => BUS_SCHEDULE.filter(item => item.line === lineName),
@@ -24,7 +29,7 @@ export default function GuideBusDetail() {
 
   const onOpenMap = () => {
     if (schedules.length === 0) return;
-    const firstStop = schedules[0].route[0];
+    const firstStop = schedules[trip].route[0];
     const stop = findBuildingByStop(firstStop);
     const building = buildings.find(b => b.id === stop?.id);
     if (building) {
@@ -33,7 +38,7 @@ export default function GuideBusDetail() {
         longitude: building.longitude,
         name: building.name,
         address: building.description,
-      });
+      }).catch(() => Taro.showToast({ title: "无法打开地图，请重试", icon: "none" }));
     } else {
       Taro.showToast({ title: "未找到站点位置", icon: "none" });
     }
@@ -47,15 +52,7 @@ export default function GuideBusDetail() {
     );
   }
 
-  // 去重后的站点顺序（保留第一次出现）
-  const routeStops = useMemo(() => {
-    const seen = new Set<string>();
-    return schedules[0].route.filter(stop => {
-      if (seen.has(stop)) return false;
-      seen.add(stop);
-      return true;
-    });
-  }, [schedules]);
+  const routeStops = schedules[trip].route;
 
   return (
     <React.Fragment>
@@ -65,11 +62,12 @@ export default function GuideBusDetail() {
       </Layout>
 
       <Layout title="运营时刻" topSpace>
+        <View>选择时段查看对应站次。实际运营请以学校通知为准。</View>
         <View className={styles.scheduleList}>
           {schedules.map((item, idx) => (
-            <View key={idx} className={styles.scheduleItem}>
+            <View key={idx} className={styles.scheduleItem} onClick={() => setTrip(idx)}>
               <View className={styles.scheduleHeader}>
-                <Text className={styles.schedulePeriod}>{item.period}</Text>
+                <Text className={styles.schedulePeriod}>{trip === idx ? "已选 · " : ""}{item.period}</Text>
                 <Text className={styles.scheduleTime}>
                   {item.startTime} - {item.endTime}
                 </Text>
@@ -79,7 +77,7 @@ export default function GuideBusDetail() {
         </View>
       </Layout>
 
-      <Layout title="途经站点" topSpace>
+      <Layout title={schedules[trip].startTime + " 途经站点"} topSpace>
         <View className={styles.routeFlow}>
           {routeStops.map((stop, idx) => (
             <React.Fragment key={idx}>
@@ -110,7 +108,7 @@ export default function GuideBusDetail() {
   );
 }
 
-GuideBusDetail.onShareAppMessage = () => ({
-  title: `了科校园导览 - ${Taro.useRouter().params.line || ""}`,
-  path: `/pages/func/campus/guide/pages/bus/index?line=${Taro.useRouter().params.line || ""}`,
-});
+GuideBusDetail.onShareAppMessage = () => {
+  const line = decodeLine(Taro.getCurrentInstance().router?.params.line);
+  return { title: "校园公交 · " + line, path: "/pages/func/campus/guide/pages/bus/index?line=" + encodeURIComponent(line) };
+};

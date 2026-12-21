@@ -4,7 +4,7 @@ import { Picker, Text, View } from "@tarojs/components";
 import React, { useState } from "react";
 
 import { Dot } from "@/components/dot";
-import { Icon } from "@/components/icon";
+import { Retry } from "@/components/request";
 import { Layout } from "@/components/layout";
 import { cs } from "laser-utils";
 
@@ -25,7 +25,7 @@ const fmt = (date: Date, pattern: string): string => {
 import { currentTerm, diffDays, parseDate, termWeek } from "./dates";
 
 export default function CalendarIndex() {
-  const { terms: TERMS, byKey, offline } = useCampus();
+  const { terms: TERMS, byKey, offline, refresh } = useCampus();
   const TODAY = fmt(new Date(), "yyyy-MM-dd");
   const current = currentTerm(parseDate(TODAY), TERMS);
   const range = ["当前学期暂无数据", ...TERMS.map(t => t.term)];
@@ -156,7 +156,7 @@ export default function CalendarIndex() {
         )}
       </Layout>
       <Layout>
-        {offline && <View>同步失败，正在显示已有校历</View>}
+        {offline && <Retry message="同步失败，正在显示已有校历" retry={refresh} />}
         {byKey.get("term:" + curTerm) && loaded && <View>来源 · {byKey.get("term:" + curTerm)?.source}</View>}
         <View className="campus-report" onClick={() => report("term", loaded ? curTerm : "新增学期", loaded ? curTerm : "校历缺失")}>校历纠错或补充</View>
       </Layout>
@@ -165,19 +165,19 @@ export default function CalendarIndex() {
           <Layout>
             <View className="y-center a-flex-space-between">
               <View className={cs("y-center", styles.overview)}>
-                <Icon type="arrow-lift" onClick={() => onSwitchMonth(-1)}></Icon>
+                <View role="button" className={styles.monthButton} onClick={() => onSwitchMonth(-1)}>上月</View>
                 <View className={cs(styles.current)}>
                   {curYear}年 {curMonth}月
                 </View>
-                <Icon type="arrow-right" onClick={() => onSwitchMonth(1)}></Icon>
+                <View role="button" className={styles.monthButton} onClick={() => onSwitchMonth(1)}>下月</View>
               </View>
               {current >= 0 && <View className={cs("y-center", styles.opContainer)}>
                 <View
                   className="y-center x-center"
-                  style={{ background: "rgb(var(--blue-6))" }}
+                  style={{ background: "#116957" }}
                   onClick={() => { setIndex(current); onDatePickerChange(data[current]); }}
                 >
-                  <Text style={{ color: "#fff", fontSize: 12 }}>今</Text>
+                  <Text style={{ color: "#fff", fontSize: 12 }}>今天</Text>
                 </View>
               </View>}
             </View>

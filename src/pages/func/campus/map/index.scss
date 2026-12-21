@@ -12,3 +12,7 @@
 .map-type, .map-note { color: #5d706a; font-size: 12px; }
 .map-note { margin: 10px 4px; }
 .map-focus { background: #daf2e9; font-weight: 600; padding-bottom: 0; }
+.map-tabs, .map-links { flex-wrap: wrap; }
+.map-tabs text { white-space: nowrap; padding: 10px 6px; }
+.map-query input, .map-row > view { min-width: 0; word-break: break-all; }
+.map-links text, .map-row text { min-height: 44px; box-sizing: border-box; display: flex; align-items: center; }

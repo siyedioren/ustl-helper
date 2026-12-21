@@ -1,15 +1,16 @@
 import { useCampus } from "@/hooks/campus";
 import "./index.scss";
 
-import { Image, Input, MovableArea, MovableView, ScrollView, View } from "@tarojs/components";
+import { Image, Input, Picker, MovableArea, MovableView, ScrollView, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { cs } from "laser-utils";
 import { Nav } from "@/utils/nav";
 import { PATH } from "@/config/page";
 
 import {
+  BUS_LINES,
   categoryColor,
   categoryLabel,
   GUIDE_CONFIG,
@@ -18,29 +19,21 @@ import {
 import styles from "./index.module.scss";
 
 /** 图片原始比例 */
-const IMG_RATIO = 1242 / 2707;
+const IMG_RATIO = 733 / 1600;
 
 export default function GuideIndex() {
   const [activeTab, setActiveTab] = useState(0);
   const [selectIndex, setSelectIndex] = useState(-1);
   const [passiveIndex, setPassiveIndex] = useState(-1);
   const [searchKeyword, setSearchKeyword] = useState("");
-  const [mapUrl] = useState("/static/campus_map.jpg");
-  const [mapErr] = useState("");
-  const [viewSize, setViewSize] = useState({ w: 375, h: 195 });
-
+  const [mapStatus, setMapStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const [width, setWidth] = useState(() => Taro.getSystemInfoSync().windowWidth);
+  const viewSize = { w: width, h: width * IMG_RATIO };
   useEffect(() => {
-    const sys = Taro.getSystemInfoSync();
-    setViewSize({ w: sys.windowWidth, h: sys.windowWidth * IMG_RATIO });
+    const resize = () => setWidth(Taro.getSystemInfoSync().windowWidth);
+    Taro.onWindowResize(resize);
+    return () => Taro.offWindowResize(resize);
   }, []);
-
-  // 本地静态地图已直接通过 /static/campus_map.jpg 加载
-  // 如需切换回云存储，可取消下面注释
-  // useEffect(() => {
-  //   getCloudFileURL("cloud://.../static/campus_map.jpg")
-  //     .then(url => { setMapUrl(url); setMapErr(""); })
-  //     .catch(err => { setMapUrl(""); setMapErr(String(err.message || err)); });
-  // }, []);
 
   const { buildings } = useCampus();
   const filteredData = useMemo(() => {
@@ -80,7 +73,7 @@ export default function GuideIndex() {
   };
 
   return (
-    <React.Fragment>
+    <View className={styles.guide}>
       {/* 搜索框 */}
       <View className={styles.searchBox}>
         <Input
@@ -95,6 +88,9 @@ export default function GuideIndex() {
             ×
           </View>
         )}
+        <Picker range={BUS_LINES} onChange={e => Nav.to(PATH.GUIDE_BUS + "?line=" + encodeURIComponent(BUS_LINES[Number(e.detail.value)]))}>
+          <View className={styles.busLink}>校园公交 ▾</View>
+        </Picker>
       </View>
 
       {/* 分类 Tab */}
@@ -114,11 +110,12 @@ export default function GuideIndex() {
 
       {/* 可拖动缩放的静态地图 */}
       <View className={styles.mapArea} style={{ height: `${viewSize.h}px` }}>
-        {!mapUrl && !mapErr && (
-          <View className={styles.mapLoading}>地图加载中...</View>
-        )}
-        {mapErr && <View className={styles.mapError}>地图加载失败: {mapErr}</View>}
-        {mapUrl && (
+        {mapStatus === "loading" && <View className={styles.mapLoading}>地图加载中…</View>}
+        {mapStatus === "failed" ? (
+          <View className={styles.mapError} role="button" onClick={() => setMapStatus("loading")}>
+            地图加载失败，点击重试。也可从下方选择建筑
+          </View>
+        ) : (
           <MovableArea className={styles.movableArea}>
             <MovableView
               className={styles.movableView}
@@ -130,11 +127,12 @@ export default function GuideIndex() {
             >
               <Image
                 className={styles.mapImage}
-                src={mapUrl}
+                src="/static/campus_map.jpg"
                 style={{ width: "100%", height: "100%" }}
-                onError={e => console.error("图片加载错误:", e.detail)}
+                onLoad={() => setMapStatus("ready")}
+                onError={() => setMapStatus("failed")}
               />
-              {filteredData.map((item, index) => {
+              {mapStatus === "ready" && filteredData.map((item, index) => {
                 const pos = latLonToPercent(item.latitude, item.longitude);
                 const isActive = selectIndex === index;
                 return (
@@ -188,7 +186,7 @@ export default function GuideIndex() {
           ))
         )}
       </ScrollView>
-    </React.Fragment>
+    </View>
   );
 }
 

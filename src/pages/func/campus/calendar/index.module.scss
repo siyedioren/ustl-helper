@@ -31,31 +31,17 @@
 }
 
 .overview {
-  margin-left: 10px;
-
-  :global(.shst-icon) {
-    font-size: 16px;
-    margin-top: -1px;
-    padding: 3px;
-  }
-
-  .current {
-    font-weight: bold;
-    margin: 10px 20px;
-  }
+  flex-wrap: wrap;
+  .current { font-weight: bold; margin: 0 6px; }
 }
 
-.opContainer {
-  > view {
-    border-radius: 20px;
-    box-sizing: border-box;
-    color: #fff;
-    flex-shrink: 0;
-    height: 25px;
-    margin-right: 10px;
-    padding: 5px;
-    width: 25px;
-  }
+.monthButton, .opContainer > view {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--station-link, #116957);
+  text-align: center;
+  line-height: 44px;
+  border-radius: 12px;
 }
 
 .line {
@@ -89,17 +75,17 @@
     }
 
     .today {
-      background-color: rgb(var(--blue-6));
+      background-color: #116957;
       color: var(--color-white);
     }
 
     .start {
-      background-color: rgb(var(--orangered-6));
+      background-color: #aa421c;
       color: var(--color-white);
     }
 
     .vacationStart {
-      background-color: rgb(var(--green-6));
+      background-color: #28603f;
       color: var(--color-white);
     }
   }
@@ -109,7 +95,7 @@
   }
 
   .type {
-    font-size: 10px;
+    font-size: 12px;
     margin-top: 1px;
   }
 }
@@ -130,8 +116,8 @@
 .missing {
   margin-top: 12px;
   padding: 12px;
-  background: #eef5ff;
-  color: #244578;
+  background: var(--station-soft, #e4f4ec);
+  color: var(--station-link, #116957);
   border-radius: 8px;
   font-size: 14px;
   line-height: 1.65;

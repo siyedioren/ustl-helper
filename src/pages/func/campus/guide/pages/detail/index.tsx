@@ -21,7 +21,7 @@ export default function GuideDetail() {
   if (!building) {
     return (
       <Layout title="建筑详情" topSpace>
-        <View className={styles.empty}>未找到该建筑</View>
+        <View className={styles.empty}>{info ? "暂无该建筑的导航坐标" : "未找到该建筑"}</View>
       </Layout>
     );
   }
@@ -34,7 +34,10 @@ export default function GuideDetail() {
       longitude: mapBuilding.longitude,
       name: building.name,
       address: building.description,
-    });
+    }).catch(async () => {
+      const answer = await Taro.showModal({ title: "无法打开地图", content: building.name, confirmText: "复制名称" });
+      if (answer.confirm) await Taro.setClipboardData({ data: building.name });
+    }).catch(() => Taro.showToast({ title: "操作失败，请重试", icon: "none" }));
   };
 
   return (

@@ -1,5 +1,6 @@
 import { backend } from "@/utils/backend";
 import "./index.scss";
+import { Retry } from "@/components/request";
 import { Input, Map, Text, View } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
 import { useMemo, useState } from "react";
@@ -12,7 +13,7 @@ const center = { latitude: DEFAULT_LATITUDE, longitude: DEFAULT_LONGITUDE };
 const categories = ["全部", "教学楼", "宿舍", "食堂", "体育", "其他"];
 
 export default function Index() {
-  const { buildings, offline, byKey } = useCampus();
+  const { buildings, offline, refresh, byKey } = useCampus();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("全部");
   const [selected, select] = useState<number>();
@@ -63,7 +64,7 @@ export default function Index() {
         <Text onClick={() => { move(center); select(undefined); }}>回到校园</Text>
         <Text onClick={() => Taro.navigateTo({url: PATH.GUIDE})}>图文导览 ›</Text></View>
       {error && <View className="map-note">{error}</View>}
-      {offline && <View className="map-note">同步失败，正在使用已有地点数据</View>}
+      {offline && <Retry message="同步失败，正在使用已有地点数据" retry={refresh} />}
       {active && <View className="map-focus">
         <View>{active.name}</View>
               {byKey.get("map:" + active.id)?.source && <View className="campus-source">来源 · {byKey.get("map:" + active.id)?.source}</View>}
