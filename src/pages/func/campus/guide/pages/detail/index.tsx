@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { report, useCampus } from "@/hooks/campus";
 import "./index.scss";
 
@@ -11,7 +12,7 @@ import { BUILDINGS, categoryColor, categoryLabel } from "../../constant";
 
 import styles from "./index.module.scss";
 
-export default function GuideDetail() {
+function GuideDetail() {
   const { id } = Taro.useRouter().params;
   const { buildings } = useCampus();
   const mapBuilding = buildings.find(b => String(b.id) === id);
@@ -77,3 +78,5 @@ GuideDetail.onShareAppMessage = () => ({
   title: "了科校园导览",
   path: `/pages/func/campus/guide/pages/detail/index?id=${Taro.getCurrentInstance().router?.params.id}`,
 });
+
+export default withTheme(GuideDetail);

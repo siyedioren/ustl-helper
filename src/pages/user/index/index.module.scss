@@ -1,6 +1,8 @@
 @import '../../../styles/variable.scss';
 
 .userHeader {
+  border-radius: 16px;
+  margin-bottom: 12px;
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { useCampus } from "@/hooks/campus";
 import "./index.scss";
 import { Retry } from "@/components/request";
@@ -18,7 +19,7 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
-export default function FavoritesIndex() {
+function FavoritesIndex() {
   const { sites: WEBSITES, life: LIFE_DATA, offline, refresh } = useCampus();
   const [active, setActive] = useState<TabKey>("websites");
   const favorites = useStore((state) => state.favorites);
@@ -105,3 +106,5 @@ export default function FavoritesIndex() {
     </View>
   );
 }
+
+export default withTheme(FavoritesIndex);

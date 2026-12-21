@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import { Input, Picker, Switch, Text, Textarea, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -36,7 +37,7 @@ const DEFAULT_FORM: Announcement = {
   type: "announcement",
 };
 
-export default function AdminPage() {
+function AdminPage() {
   return <AdminGate showId><AnnouncementEditor /></AdminGate>;
 }
 
@@ -261,3 +262,5 @@ function AnnouncementEditor() {
     </View>
   );
 }
+
+export default withTheme(AdminPage);

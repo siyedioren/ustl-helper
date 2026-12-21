@@ -1,7 +1,5 @@
 .fav-page {
-  padding: 12px;
-  background: var(--color-bg-2);
-  min-height: 100vh;
+  word-break: break-word;
 }
 
 .fav-tabs {
@@ -22,7 +20,7 @@
 }
 
 .fav-tab-active {
-  background: rgb(var(--blue-6));
+  background: #116957;
   color: #fff;
 }
 
@@ -38,7 +36,7 @@
   align-items: center;
   background: var(--color-bg-1);
   border: 1px solid var(--color-border-2);
-  border-radius: 8px;
+  border-radius: 16px;
   padding: 12px;
 }
 

@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import { Text, View } from "@tarojs/components";
 import { useRequest, fetchList } from "@/hooks/request";
@@ -19,7 +20,7 @@ interface PageStat {
   uv: number;
 }
 
-export default function StatsPage() {
+function StatsPage() {
   return <AdminGate><Statistics /></AdminGate>;
 }
 
@@ -79,3 +80,5 @@ function Statistics() {
     </View>
   );
 }
+
+export default withTheme(StatsPage);

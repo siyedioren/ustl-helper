@@ -1,0 +1,4 @@
+{
+  "light": { "surface": "#ffffff", "page": "#f2f6f5", "text": "#526a64", "active": "#076451" },
+  "dark": { "surface": "#162e2a", "page": "#0f211e", "text": "#b4ccc5", "active": "#86ecd0" }
+}

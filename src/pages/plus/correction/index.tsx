@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { Textarea, View, Button } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { useState } from "react";
@@ -7,7 +8,7 @@ import "../editor.scss";
 function decode(value = "") {
   try { return decodeURIComponent(value); } catch { return value; }
 }
-export default function Correction() {
+function Correction() {
   const params = Taro.useRouter().params;
   const title = decode(params.title) || "校园信息";
   const [note, write] = useState("");
@@ -42,3 +43,5 @@ export default function Correction() {
     </View>
   </View>;
 }
+
+export default withTheme(Correction);

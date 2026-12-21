@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import "./index.scss";
 import Taro from "@tarojs/taro";
 
@@ -25,7 +26,7 @@ function formatTime(ts: number) {
   return `${Math.floor(diff / day)}天前`;
 }
 
-export default function HistoryIndex() {
+function HistoryIndex() {
   const history = useStore((state) => state.history);
   const clearHistory = useStore((state) => state.clearHistory);
 
@@ -69,3 +70,5 @@ export default function HistoryIndex() {
     </View>
   );
 }
+
+export default withTheme(HistoryIndex);

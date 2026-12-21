@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import { report, useCampus } from "@/hooks/campus";
 import "./index.scss";
@@ -16,7 +17,7 @@ import { type LifeItem } from "@/config/life";
 const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲", "运动健身", "洗浴"];
 
 
-export default function LifeIndex() {
+function LifeIndex() {
   const [active, setActive] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
   const { life: lifeData, byKey, offline, refresh } = useCampus();
@@ -157,3 +158,5 @@ export default function LifeIndex() {
     </View>
   );
 }
+
+export default withTheme(LifeIndex);

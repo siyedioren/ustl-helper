@@ -1,13 +1,11 @@
 .gpa-page {
-  padding: 12px;
-  background: var(--color-bg-2);
-  min-height: 100vh;
+  word-break: break-word;
 }
 
 .gpa-form {
   background: var(--color-bg-1);
   border: 1px solid var(--color-border-2);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 12px;
   margin-bottom: 12px;
 }
@@ -37,18 +35,23 @@
 }
 
 .form-actions {
+  flex-wrap: wrap;
   display: flex;
   gap: 10px;
   margin-top: 12px;
 }
 
 .btn-add {
-  flex: 1;
+  flex: 1 1 115px;
+  padding: 0 4px;
+  min-height: 44px;
   margin: 0 !important;
 }
 
 .btn-clear {
-  flex: 1;
+  flex: 1 1 115px;
+  padding: 0 4px;
+  min-height: 44px;
   margin: 0 !important;
 }
 
@@ -59,10 +62,12 @@
 }
 
 .stat-card {
+  min-width: 0;
+  word-break: break-all;
   flex: 1;
   background: var(--color-bg-1);
   border: 1px solid var(--color-border-2);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 12px;
   text-align: center;
 }

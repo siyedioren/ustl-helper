@@ -1,7 +1,5 @@
 .about-page {
-  min-height: 100vh;
-  padding: 24px 16px;
-  background: var(--color-bg-2);
+  word-break: break-word;
 }
 
 .about-header {
@@ -26,7 +24,7 @@
 .about-card {
   background: var(--color-bg-1);
   border: 1px solid var(--color-border-2);
-  border-radius: 10px;
+  border-radius: 16px;
   overflow: hidden;
 }
 

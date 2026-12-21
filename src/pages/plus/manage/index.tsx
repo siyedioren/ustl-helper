@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { View, Button, Input, Picker } from "@tarojs/components";
 import Taro, { useLoad } from "@tarojs/taro";
 import { useState } from "react";
@@ -18,7 +19,7 @@ const fields: Record<Kind, Record<string, string>> = {
   term: { term: "学期名称", startdata: "开学周周一（YYYY-MM-DD）", weekcount: "总周数（含假期）", vacationstart: "假期从第几周开始" },
 };
 
-export default function Manage() {
+function Manage() {
   const campus = useCampus();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [synced, setSynced] = useState(false);
@@ -144,3 +145,5 @@ export default function Manage() {
     })}
   </View>;
 }
+
+export default withTheme(Manage);

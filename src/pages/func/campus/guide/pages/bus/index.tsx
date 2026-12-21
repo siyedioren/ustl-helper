@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { useCampus } from "@/hooks/campus";
 import { Button, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
@@ -12,7 +13,7 @@ function decodeLine(value = "") {
   try { return decodeURIComponent(value); } catch { return ""; }
 }
 
-export default function GuideBusDetail() {
+function GuideBusDetail() {
   const { buildings } = useCampus();
   const { line } = Taro.useRouter().params;
   const [trip, setTrip] = useState(0);
@@ -112,3 +113,5 @@ GuideBusDetail.onShareAppMessage = () => {
   const line = decodeLine(Taro.getCurrentInstance().router?.params.line);
   return { title: "校园公交 · " + line, path: "/pages/func/campus/guide/pages/bus/index?line=" + encodeURIComponent(line) };
 };
+
+export default withTheme(GuideBusDetail);

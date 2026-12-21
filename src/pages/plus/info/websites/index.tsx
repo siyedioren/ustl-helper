@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import { report, useCampus } from "@/hooks/campus";
 import "./index.scss";
@@ -16,7 +17,7 @@ import { WEBSITES, type WebsiteItem } from "@/config/websites";
 
 const CATEGORIES = ["全部", ...WEBSITES.map((c) => c.name)];
 
-export default function WebsitesPage() {
+function WebsitesPage() {
   const { sites, byKey, offline, refresh } = useCampus();
   const [activeCategory, setActiveCategory] = useState("全部");
   const favorites = useStore((state) => state.favorites.websites);
@@ -108,3 +109,5 @@ WebsitesPage.onShareAppMessage = () => ({
   title: "了科小站 - 校园网址导航",
   path: "/pages/plus/info/websites/index",
 });
+
+export default withTheme(WebsitesPage);

@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import "./index.scss";
 import { Retry } from "@/components/request";
@@ -12,7 +13,7 @@ import { DEFAULT_LATITUDE, DEFAULT_LONGITUDE, type Building } from "./constant";
 const center = { latitude: DEFAULT_LATITUDE, longitude: DEFAULT_LONGITUDE };
 const categories = ["全部", "教学楼", "宿舍", "食堂", "体育", "其他"];
 
-export default function Index() {
+function Index() {
   const { buildings, offline, refresh, byKey } = useCampus();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("全部");
@@ -84,3 +85,5 @@ export default function Index() {
 }
 Index.onShareAppMessage = () => ({ title: "了科小站 · 校园地图", path: PATH.MAP });
 Index.onShareTimeline = () => void 0;
+
+export default withTheme(Index);

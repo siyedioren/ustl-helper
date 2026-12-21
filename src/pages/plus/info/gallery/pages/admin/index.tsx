@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import "./index.scss";
 
@@ -8,7 +9,7 @@ import { useState } from "react";
 
 import { Toast } from "@/utils/toast";
 
-export default function GalleryAdmin() {
+function GalleryAdmin() {
   const [version, setVersion] = useState(0);
   return <AdminGate><Review key={version} refresh={() => setVersion(v => v + 1)} /></AdminGate>;
 }
@@ -83,3 +84,5 @@ function Review({ refresh }: { refresh: () => void }) {
     </View>
   );
 }
+
+export default withTheme(GalleryAdmin);

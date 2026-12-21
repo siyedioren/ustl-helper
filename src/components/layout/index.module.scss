@@ -2,6 +2,9 @@
 
 .container {
   background-color: var(--color-bg-2);
+  border-radius: 16px;
+  margin-bottom: 12px;
+  overflow: hidden;
 }
 
 .head {
@@ -23,6 +26,9 @@
 
   .title {
     align-self: center;
+    color: var(--color-text-1);
+    font-size: 16px;
+    font-weight: 600;
   }
 }
 
@@ -30,6 +36,6 @@
   box-sizing: border-box;
   // 是否需要考虑偶数字号
   font-size: 13px;
-  margin-bottom: 10px;
-  padding: 10px;
+
+  padding: 14px;
 }

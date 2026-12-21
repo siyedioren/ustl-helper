@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import "./index.scss";
 import Taro from "@tarojs/taro";
 
@@ -35,7 +36,7 @@ function scoreToGrade(score: number): string {
   return 'F'
 }
 
-export default function GpaPage() {
+function GpaPage() {
   const storeCourses = useStore((state) => state.gpaCourses)
   const setStoreCourses = useStore((state) => state.setGpaCourses)
   const [courses, setCourses] = useState<GpaCourse[]>(storeCourses)
@@ -196,3 +197,5 @@ export default function GpaPage() {
     </View>
   )
 }
+
+export default withTheme(GpaPage);

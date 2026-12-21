@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import "./index.scss";
 import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
@@ -24,9 +25,10 @@ const tools = [
 type Notice = { _id: string; title: string; url?: string };
 type Home = { code: number; data?: { swiper?: BannerItem[]; post?: Notice; sentence?: {content?: string} } };
 
-export default function Index() {
+function Index() {
   const [today, setToday] = useState(new Date());
   const [photos, setPhotos] = useState<BannerItem[]>([{ image: "/static/campus_map.jpg" }]);
+  const [broken, markBroken] = useState<string[]>([]);
   const [quote, setQuote] = useState("");
   const [post, setPost] = useState<Notice>();
   const { terms } = useCampus();
@@ -53,7 +55,8 @@ export default function Index() {
         <Swiper className="station-slides" circular autoplay={photos.length > 1} interval={6500}>
           {photos.map((item, i) => (
             <SwiperItem key={i}>
-              <Image className="station-photo" src={item.image} mode="aspectFill" lazyLoad={i > 0} />
+              <Image className="station-photo" src={broken.includes(item.image) ? "/static/campus_map.jpg" : item.image}
+                onError={() => markBroken(old => old.includes(item.image) ? old : [...old, item.image])} mode="aspectFill" lazyLoad={i > 0} />
               {item.author && <Text className="station-credit">摄影 · {item.author}</Text>}
             </SwiperItem>
           ))}
@@ -79,7 +82,9 @@ export default function Index() {
           </View>
         ))}
       </View>
-      <View className="station-news" onClick={() => Nav.to(post ? post.url || "/pages/plus/info/announcements/pages/detail/index?data=" + encodeURIComponent(JSON.stringify(post)) : "/pages/plus/info/announcements/index")}>
+      <View className="station-news" onClick={() => Nav.to(post?.url?.startsWith("/pages/") ? post.url : post
+        ? "/pages/plus/info/announcements/pages/detail/index?data=" + encodeURIComponent(JSON.stringify(post))
+        : "/pages/plus/info/announcements/index")}>
         <Text>公告</Text><View>{post?.title || "查看往期公告"}</View>›
       </View>
       <View className="station-weather"><View className="station-bold">鞍山天气</View><Weather /></View>
@@ -90,3 +95,5 @@ export default function Index() {
 }
 Index.onShareAppMessage = () => ({ title: "了科小站 · 辽科大校园助手", path: PATH.HOME });
 Index.onShareTimeline = () => void 0;
+
+export default withTheme(Index);

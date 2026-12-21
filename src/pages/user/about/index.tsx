@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import "./index.scss";
 
 import { Text, View } from "@tarojs/components";
@@ -16,7 +17,7 @@ const handleCopy = (data: string, label: string) => {
   });
 };
 
-export default function AboutIndex() {
+function AboutIndex() {
   return (
     <View className="about-page">
       <View className="about-header">
@@ -63,3 +64,5 @@ export default function AboutIndex() {
 
 AboutIndex.onShareAppMessage = () => ({ title: "关于我们 - 了科小站" });
 AboutIndex.onShareTimeline = () => void 0;
+
+export default withTheme(AboutIndex);

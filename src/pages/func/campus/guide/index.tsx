@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { useCampus } from "@/hooks/campus";
 import "./index.scss";
 
@@ -21,7 +22,7 @@ import styles from "./index.module.scss";
 /** 图片原始比例 */
 const IMG_RATIO = 733 / 1600;
 
-export default function GuideIndex() {
+function GuideIndex() {
   const [activeTab, setActiveTab] = useState(0);
   const [selectIndex, setSelectIndex] = useState(-1);
   const [passiveIndex, setPassiveIndex] = useState(-1);
@@ -194,3 +195,5 @@ GuideIndex.onShareAppMessage = () => ({
   title: "了科校园导览",
   path: "/pages/func/campus/guide/index",
 });
+
+export default withTheme(GuideIndex, true);

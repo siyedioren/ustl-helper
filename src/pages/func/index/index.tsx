@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import "./index.scss";
 
 import { View } from "@tarojs/components";
@@ -10,7 +11,7 @@ import { Nav } from "@/utils/nav";
 
 import styles from "./index.module.scss";
 
-export default function Func() {
+function Func() {
   const onNav = (url: string) => Nav.to(url);
 
   return (
@@ -19,19 +20,19 @@ export default function Func() {
       <Layout title="校园服务" color="rgb(var(--arcoblue-5))" inheritColor topSpace>
         <View className={styles.funcRow}>
           <View className={styles.iconBox} onClick={() => Nav.tab(PATH.MAP)}>
-            <Icon type="map"></Icon>
+            <View className="station-icon"><Icon type="map" size={23} /></View>
             <View className={styles.text}>校园地图</View>
           </View>
           <View className={styles.iconBox} onClick={() => onNav(PATH.GUIDE)}>
-            <Icon type="nav"></Icon>
+            <View className="station-icon"><Icon type="nav" size={23} /></View>
             <View className={styles.text}>校园导览</View>
           </View>
           <View className={styles.iconBox} onClick={() => onNav(PATH.CALENDAR)}>
-            <Icon type="calendar"></Icon>
+            <View className="station-icon"><Icon type="calendar" size={23} /></View>
             <View className={styles.text}>校历</View>
           </View>
           <View className={styles.iconBox} onClick={() => onNav(PATH.FRESHMAN)}>
-            <Icon type="star"></Icon>
+            <View className="station-icon"><Icon type="star" size={23} /></View>
             <View className={styles.text}>新生必看</View>
           </View>
         </View>
@@ -41,19 +42,19 @@ export default function Func() {
       <Layout title="生活服务" topSpace>
         <View className={styles.funcRow}>
           <View className={styles.iconBox} onClick={() => onNav("/pages/plus/info/websites/index")}>
-            <Icon type="link"></Icon>
+            <View className="station-icon"><Icon type="link" size={23} /></View>
             <View className={styles.text}>网址导航</View>
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/info/phonebook/index")}>
-            <Icon type="phone"></Icon>
+            <View className="station-icon"><Icon type="phone" size={23} /></View>
             <View className={styles.text}>电话簿</View>
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/info/life/index")}>
-            <Icon type="location"></Icon>
+            <View className="station-icon"><Icon type="location" size={23} /></View>
             <View className={styles.text}>周边生活</View>
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/user/favorites/index")}>
-            <Icon type="heart"></Icon>
+            <View className="station-icon"><Icon type="heart" size={23} /></View>
             <View className={styles.text}>我的收藏</View>
           </View>
         </View>
@@ -63,19 +64,19 @@ export default function Func() {
       <Layout title="资讯与工具" topSpace>
         <View className={styles.funcRow}>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/info/gallery/index")}>
-            <Icon type="camera"></Icon>
+            <View className="station-icon"><Icon type="camera" size={23} /></View>
             <View className={styles.text}>校园风光</View>
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/info/announcements/index")}>
-            <Icon type="notice"></Icon>
+            <View className="station-icon"><Icon type="notice" size={23} /></View>
             <View className={styles.text}>往期公告</View>
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/tools/gpa/index")}>
-            <Icon type="calc"></Icon>
+            <View className="station-icon"><Icon type="calc" size={23} /></View>
             <View className={styles.text}>GPA计算器</View>
           </View>
           <View className={styles.iconBox} onClick={() => Nav.to("/pages/plus/tools/countdown/index")}>
-            <Icon type="timer"></Icon>
+            <View className="station-icon"><Icon type="timer" size={23} /></View>
             <View className={styles.text}>倒计时</View>
           </View>
         </View>
@@ -86,3 +87,5 @@ export default function Func() {
 
 Func.onShareAppMessage = () => ({ title: "了科小站", path: PATH.FUNC });
 Func.onShareTimeline = () => void 0;
+
+export default withTheme(Func);

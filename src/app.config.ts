@@ -36,16 +36,18 @@ export default defineAppConfig({
       ],
     },
   ],
+  darkmode: true,
+  themeLocation: "theme.json",
   window: {
     navigationBarTextStyle: "black",
     navigationBarTitleText: "了科小站",
-    navigationBarBackgroundColor: "#ffffff",
-    backgroundColor: "#f5f5f5",
+    navigationBarBackgroundColor: "@surface",
+    backgroundColor: "@page",
   },
   tabBar: {
-    color: "#999999",
-    selectedColor: "#1890ff",
-    backgroundColor: "#ffffff",
+    color: "@text",
+    selectedColor: "@active",
+    backgroundColor: "@surface",
     list: [
       {
         iconPath: "./static/index.png",

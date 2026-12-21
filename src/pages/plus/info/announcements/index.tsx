@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import { Text, View } from "@tarojs/components";
 import { useLoad } from "@tarojs/taro";
@@ -24,18 +25,18 @@ interface Announcement {
 const CATEGORIES = ["全部", "通知", "更新", "活动", "维护", "其他"];
 
 const CATEGORY_COLORS: Record<string, string> = {
-  通知: "rgb(var(--blue-6))",
-  更新: "rgb(var(--green-6))",
-  活动: "rgb(var(--orange-6))",
-  维护: "rgb(var(--red-6))",
-  其他: "rgb(var(--gray-6))",
+  通知: "#116957",
+  更新: "#356438",
+  活动: "#954513",
+  维护: "#ab273e",
+  其他: "#526a64",
 };
 
 function announcements(category: string) {
   return fetchList<Announcement>("newsFetch", { type: "announcement", category, skip: 0, limit: 50 });
 }
 
-export default function AnnouncementsIndex() {
+function AnnouncementsIndex() {
   const [active, setActive] = useState(0);
   const [isAdmin, setIsAdmin] = useState(false);
   const request = useRequest(() => announcements(CATEGORIES[active]));
@@ -106,3 +107,5 @@ export default function AnnouncementsIndex() {
     </View>
   );
 }
+
+export default withTheme(AnnouncementsIndex);

@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { View, Button } from "@tarojs/components";
 import React from "react";
 
@@ -6,7 +7,7 @@ import "./index.scss";
 import { PATH } from "@/config/page";
 import { Nav } from "@/utils/nav";
 
-export default function NotFound() {
+function NotFound() {
   return (
     <React.Fragment>
       <Layout title="提示" topSpace>
@@ -25,3 +26,5 @@ export default function NotFound() {
 
 NotFound.onShareAppMessage = () => void 0;
 NotFound.onShareTimeline = () => void 0;
+
+export default withTheme(NotFound);

@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import "./index.scss";
 
@@ -10,7 +11,7 @@ import { Toast } from "@/utils/toast";
 
 import { PhotoFooter, PhotoImage, usePhotos, type Photo } from "./photos";
 
-export default function GalleryIndex() {
+function GalleryIndex() {
   const page = usePhotos("listApproved");
   const [showSubmit, setShowSubmit] = useState(false);
   const [tempImage, setTempImage] = useState("");
@@ -181,3 +182,5 @@ export default function GalleryIndex() {
     </View>
   );
 }
+
+export default withTheme(GalleryIndex);

@@ -1,7 +1,5 @@
 .countdown-page {
-  padding: 12px;
-  background: var(--color-bg-2);
-  min-height: 100vh;
+  word-break: break-word;
 }
 
 .exam-list {
@@ -13,7 +11,7 @@
 .exam-card {
   background: var(--color-bg-1);
   border: 1px solid var(--color-border-2);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 16px;
   text-align: center;
 }
@@ -59,9 +57,4 @@
   padding: 20px;
   color: var(--color-text-3);
   font-size: 14px;
-}
-
-.countdown-retry {
-  color: rgb(var(--arcoblue-6));
-  margin-left: 8px;
 }

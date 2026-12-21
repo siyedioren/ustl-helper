@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import { report } from "@/hooks/campus";
 import "./index.scss";
@@ -17,7 +18,7 @@ import styles from "./index.module.scss";
 
 const THEME_OPTIONS = ["跟随系统", "浅色", "深色"];
 
-export default function User() {
+function User() {
   const user = useStore((state) => state.user);
   const cache = useStore((state) => state.cache);
   const setUser = useStore((state) => state.setUser);
@@ -26,6 +27,7 @@ export default function User() {
   const theme = useStore((state) => state.app.theme);
   const themeIndex = THEME_OPTIONS.indexOf(theme === "auto" ? "跟随系统" : theme === "dark" ? "深色" : "浅色");
 
+  const [failedAvatar, setFailedAvatar] = useState<string>();
   const [tempAvatar, setTempAvatar] = useState("");
   const [tempNickname, setTempNickname] = useState("");
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -137,7 +139,9 @@ export default function User() {
       <View className={styles.userHeader}>
         {user.isLogin ? (
           <View className={styles.userInfo}>
-            <Image className={styles.avatar} src={user.avatar || ""} mode="aspectFill" />
+            {user.avatar && user.avatar !== failedAvatar
+              ? <Image className={styles.avatar} src={user.avatar} mode="aspectFill" onError={() => setFailedAvatar(user.avatar)} />
+              : <View className={styles.avatarPlaceholder}><Icon type="account" size={40} /></View>}
             <Text className={styles.nickname}>{user.nickname || "微信用户"}</Text>
           </View>
         ) : isLoggingIn ? (
@@ -309,3 +313,5 @@ export default function User() {
 
 User.onShareAppMessage = () => ({ title: "了科小站", path: PATH.USER });
 User.onShareTimeline = () => void 0;
+
+export default withTheme(User);

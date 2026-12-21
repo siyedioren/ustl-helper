@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { report, useCampus } from "@/hooks/campus";
 import type { CommonEventFunction, PickerSelectorProps } from "@tarojs/components";
 import { Picker, Text, View } from "@tarojs/components";
@@ -24,7 +25,7 @@ const fmt = (date: Date, pattern: string): string => {
 
 import { currentTerm, diffDays, parseDate, termWeek } from "./dates";
 
-export default function CalendarIndex() {
+function CalendarIndex() {
   const { terms: TERMS, byKey, offline, refresh } = useCampus();
   const TODAY = fmt(new Date(), "yyyy-MM-dd");
   const current = currentTerm(parseDate(TODAY), TERMS);
@@ -267,3 +268,5 @@ CalendarIndex.onShareAppMessage = () => ({
   path: "/pages/func/campus/calendar/index",
 });
 CalendarIndex.onShareTimeline = () => void 0;
+
+export default withTheme(CalendarIndex);

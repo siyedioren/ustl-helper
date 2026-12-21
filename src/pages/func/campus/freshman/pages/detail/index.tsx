@@ -1,5 +1,6 @@
+import { withTheme } from "@/components/theme";
 import { report } from "@/hooks/campus";
-import { Text, View } from "@tarojs/components";
+import { Button, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import React, { useState } from "react";
 
@@ -9,7 +10,7 @@ import { cs } from "laser-utils";
 import { getCategoryById } from "../../constant";
 import styles from "./index.module.scss";
 
-export default function FreshmanDetail() {
+function FreshmanDetail() {
   const { id } = Taro.useRouter().params;
   const category = getCategoryById(Number(id));
   const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
@@ -18,6 +19,7 @@ export default function FreshmanDetail() {
     return (
       <Layout title="新生必看">
         <View className={styles.empty}>暂无内容</View>
+        <Button className="station-retry" onClick={() => Taro.redirectTo({ url: "/pages/func/campus/freshman/index" })}>返回新生指南</Button>
       </Layout>
     );
   }
@@ -39,7 +41,7 @@ export default function FreshmanDetail() {
             return (
               <View key={idx} className={styles.item}>
                 <View
-                  className={styles.header}
+                  className={styles.header} role="button" aria-expanded={isExpanded}
                   onClick={() => toggle(idx)}
                 >
                   <View className={styles.vertical} style={{ backgroundColor: category.color }} />
@@ -61,10 +63,12 @@ export default function FreshmanDetail() {
 }
 
 FreshmanDetail.onShareAppMessage = () => {
-  const { id } = Taro.useRouter().params;
+  const id = Taro.getCurrentInstance().router?.params.id;
   const category = getCategoryById(Number(id));
   return {
     title: category ? `新生必看 - ${category.name}` : "新生必看",
     path: `/pages/func/campus/freshman/pages/detail/index?id=${id}`,
   };
 };
+
+export default withTheme(FreshmanDetail);

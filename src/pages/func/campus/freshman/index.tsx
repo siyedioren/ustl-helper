@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { View } from "@tarojs/components";
 import React from "react";
 
@@ -9,7 +10,7 @@ import { Nav } from "@/utils/nav";
 import { FRESHMAN_CATEGORIES } from "./constant";
 import styles from "./index.module.scss";
 
-export default function FreshmanIndex() {
+function FreshmanIndex() {
   const onNav = (id: number) => Nav.to(`${PATH.FRESHMAN_DETAIL}?id=${id}`);
 
   return (
@@ -22,8 +23,8 @@ export default function FreshmanIndex() {
               className={styles.card}
               onClick={() => onNav(item.id)}
             >
-              <View className={styles.iconBox} style={{ backgroundColor: item.color }}>
-                <Icon type={item.icon} size={24} color="#fff"></Icon>
+              <View className={styles.iconBox} style={{ backgroundColor: "var(--station-soft)" }}>
+                <Icon type={item.icon} size={24} color="var(--station-link)"></Icon>
               </View>
               <View className={styles.name}>{item.name}</View>
             </View>
@@ -38,3 +39,5 @@ FreshmanIndex.onShareAppMessage = () => ({
   title: "新生必看",
   path: PATH.FRESHMAN,
 });
+
+export default withTheme(FreshmanIndex);

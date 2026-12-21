@@ -91,7 +91,7 @@ export const Icon: FC<{
     return (
       <Image
         src={`/static/icon/${pngName}.png`}
-        className={cs(styles.pngIcon, props.className)}
+        className={cs("station-png", styles.pngIcon, props.className)}
         style={{
           width: props.size ? `${props.size}px` : "28px",
           height: props.size ? `${props.size}px` : "28px",

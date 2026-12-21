@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import "./index.scss";
 import { Toast } from "@/utils/toast";
 import { Retry } from "@/components/request";
@@ -8,7 +9,7 @@ import { useMemo, useState } from "react";
 
 import { report, useCampus } from "@/hooks/campus";
 
-export default function PhonebookIndex() {
+function PhonebookIndex() {
   const [active, setActive] = useState(0);
   const [keyword, setKeyword] = useState("");
 
@@ -102,3 +103,5 @@ export default function PhonebookIndex() {
     </View>
   );
 }
+
+export default withTheme(PhonebookIndex);

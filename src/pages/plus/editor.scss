@@ -1,12 +1,12 @@
 .editor {
-  color: #193e35;
-  .paper { background: white; border-radius: 16px; margin-bottom: 12px; padding: 16px; word-break: break-all; }
+  color: var(--color-text-1);
+  .paper { background: var(--color-bg-1); border-radius: 16px; margin-bottom: 12px; padding: 16px; word-break: break-all; }
   .heading { font-size: 17px; font-weight: 650; margin-bottom: 10px; }
-  .hint { font-size: 13px; line-height: 1.7; color: #526a64; margin: 10px 0; }
-  textarea, input, .pick { width: 100%; padding: 12px; box-sizing: border-box; border-radius: 10px; background: #f1f6f5; margin: 6px 0 12px; }
+  .hint { font-size: 13px; line-height: 1.7; color: var(--color-text-3); margin: 10px 0; }
+  textarea, input, .pick { width: 100%; padding: 12px; box-sizing: border-box; border-radius: 10px; background: var(--color-fill-2); margin: 6px 0 12px; }
   textarea { height: 150px; }
   input { height: 46px; }
   button { width: 100%; line-height: 46px; box-sizing: border-box; border-radius: 10px; font-size: 15px; color: white; background: #116957; margin-top: 12px; }
-  button[disabled] { color: #6a7975; background: #e0ebe8; }
-  .secondary { color: #116957; background: #ecf5f2; }
+  button[disabled] { color: var(--color-text-3); background: var(--color-fill-2); }
+  .secondary { color: var(--station-link); background: var(--station-soft); }
 }

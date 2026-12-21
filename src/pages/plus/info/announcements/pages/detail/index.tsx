@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { Button, Text, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { Nav } from "@/utils/nav";
@@ -16,9 +17,9 @@ interface AnnouncementDetail {
 }
 
 const SOURCE_COLORS: Record<string, string> = {
-  教务处: "rgb(var(--blue-6))",
-  学生处: "rgb(var(--green-6))",
-  后勤: "rgb(var(--orange-6))",
+  教务处: "#116957",
+  学生处: "#356438",
+  后勤: "#954513",
 };
 
 export function parseAnnouncement(raw?: string): AnnouncementDetail | null {
@@ -34,7 +35,7 @@ export function parseAnnouncement(raw?: string): AnnouncementDetail | null {
   }
 }
 
-export default function AnnouncementDetail() {
+function AnnouncementDetail() {
   const data = parseAnnouncement(Taro.useRouter().params.data);
   if (!data) {
     return <View className="station-status">
@@ -50,7 +51,7 @@ export default function AnnouncementDetail() {
         <View className="detail-meta">
           <View
             className="detail-source"
-            style={{ background: SOURCE_COLORS[data.source] || "rgb(var(--blue-6))" }}
+            style={{ background: SOURCE_COLORS[data.source] || "#116957" }}
           >
             <Text>{data.source}</Text>
           </View>
@@ -83,3 +84,5 @@ export default function AnnouncementDetail() {
     </View>
   );
 }
+
+export default withTheme(AnnouncementDetail);

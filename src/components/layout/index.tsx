@@ -26,7 +26,7 @@ export const Layout: FC<{
           <View className={styles.left}>
             <View
               className={styles.vertical}
-              style={{ background: props.color || "#165DFF" }}
+              style={{ background: props.color || "var(--station-link)" }}
             ></View>
             <View className={styles.title}>{props.title}</View>
           </View>

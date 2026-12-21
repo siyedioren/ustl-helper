@@ -1,16 +1,5 @@
 .admin-page {
-  padding: 12px;
-  background: var(--color-bg-2);
-  min-height: 100vh;
-  box-sizing: border-box;
-}
-
-.admin-forbidden {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  color: var(--color-text-3);
+  word-break: break-word;
 }
 
 .admin-section {
@@ -33,7 +22,7 @@
 
 .admin-card {
   background: var(--color-bg-1);
-  border-radius: 10px;
+  border-radius: 16px;
   padding: 10px;
   margin-bottom: 10px;
 }

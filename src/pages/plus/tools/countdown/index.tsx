@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import { View, Text } from '@tarojs/components'
 import { useLoad } from '@tarojs/taro'
@@ -31,7 +32,7 @@ function getDaysRemaining(targetDate: string): number {
   return Math.ceil(diff / (1000 * 60 * 60 * 24))
 }
 
-export default function CountdownPage() {
+function CountdownPage() {
   const [exams, setExams] = useState<Exam[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -102,3 +103,5 @@ export default function CountdownPage() {
     </View>
   )
 }
+
+export default withTheme(CountdownPage);

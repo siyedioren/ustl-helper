@@ -1,3 +1,4 @@
+import { withTheme } from "@/components/theme";
 import "./index.scss";
 
 import { PhotoImage } from "../../photos";
@@ -12,7 +13,7 @@ interface Photo {
   createTime?: any;
 }
 
-export default function GalleryDetail() {
+function GalleryDetail() {
   const { data } = Taro.useRouter().params;
   let photo: Photo | null = null;
   try {
@@ -47,3 +48,5 @@ export default function GalleryDetail() {
     </View>
   );
 }
+
+export default withTheme(GalleryDetail);

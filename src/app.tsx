@@ -2,7 +2,8 @@ import "./app.scss";
 import "./styles/global.scss";
 
 import Taro, { useLaunch, usePageNotFound } from "@tarojs/taro";
-import { useEffect } from "react";
+import { Theme } from "./components/theme";
+import { useEffect, useState } from "react";
 import type { FC } from "react";
 
 import { ErrorBoundary } from "./components/error";
@@ -20,40 +21,29 @@ const AppLauncher: FC = ({ children }) => {
 
   const theme = useStore((state) => state.app.theme);
 
+  const [system, setSystem] = useState(() => Taro.getSystemInfoSync().theme || "light");
+  const current = theme === "auto" ? system : theme;
   useEffect(() => {
-    const applyTheme = (currentTheme: "light" | "dark") => {
-      Taro.setNavigationBarColor({
-        frontColor: currentTheme === "dark" ? "#ffffff" : "#000000",
-        backgroundColor: currentTheme === "dark" ? "#1a1a1a" : "#ffffff",
-      });
-      Taro.setTabBarStyle({
-        color: currentTheme === "dark" ? "#666666" : "#999999",
-        selectedColor: "#1890ff",
-        backgroundColor: currentTheme === "dark" ? "#000000" : "#ffffff",
-        borderStyle: currentTheme === "dark" ? "black" : "white",
-      });
-    };
-
-    if (theme === "auto") {
-      const systemInfo = Taro.getSystemInfoSync();
-      applyTheme(systemInfo.theme || "light");
-
-      const listener = (res: { theme: "light" | "dark" }) => applyTheme(res.theme);
-      Taro.onThemeChange(listener);
-      return () => {
-        Taro.offThemeChange(listener);
-      };
-    }
-
-    applyTheme(theme);
-  }, [theme]);
+    const listener = (event: { theme: "light" | "dark" }) => setSystem(event.theme);
+    Taro.onThemeChange(listener);
+    return () => { Taro.offThemeChange(listener); };
+  }, []);
+  useEffect(() => {
+    const dark = current === "dark";
+    Taro.setTabBarStyle({
+      color: dark ? "#b4ccc5" : "#526a64",
+      selectedColor: dark ? "#86ecd0" : "#076451",
+      backgroundColor: dark ? "#162e2a" : "#ffffff",
+      borderStyle: dark ? "black" : "white",
+    });
+  }, [current]);
 
   usePageNotFound(() => {
     Nav.launch(PATH.HOME);
   });
 
   // `children`是将要会渲染的页面
-  return <ErrorBoundary>{children}</ErrorBoundary>;
+  return <ErrorBoundary><Theme.Provider value={current}>{children}</Theme.Provider></ErrorBoundary>;
 };
 
 export default AppLauncher;
