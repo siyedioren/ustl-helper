@@ -14,6 +14,7 @@ import History from "@/pages/user/history";
 import Gpa from "@/pages/plus/tools/gpa";
 import Bus from "@/pages/func/campus/guide/pages/bus";
 import { BUS_SCHEDULE } from "@/pages/func/campus/guide/constant";
+import { Toast } from "@/utils/toast";
 
 jest.mock("@/app.scss", () => ({}));
 jest.mock("@/styles/global.scss", () => ({}));
@@ -37,7 +38,7 @@ jest.mock("@tarojs/taro", () => ({
   setClipboardData: jest.fn().mockResolvedValue({}),
   useDidShow: jest.fn(),
   useLoad: jest.fn(),
-  useRouter: () => ({ params: { line: "大环线" } }),
+  useRouter: () => ({ params: { line: mockLine } }),
   showModal: jest.fn(),
   setNavigationBarColor: jest.fn(),
   redirectTo: jest.fn(),
@@ -61,7 +62,10 @@ jest.mock("@/pages/plus/tools/gpa/index.scss", () => ({}));
 jest.mock("@/pages/func/campus/guide/pages/bus/index.module.scss", () => ({
   routeStop: "stop",
   scheduleItem: "trip",
+  notice: "notice",
+  sourceItem: "source",
 }));
+let mockLine = "大环线";
 const mockRefresh = jest.fn();
 const mockStore = {
   app: { theme: "auto" },
@@ -205,6 +209,89 @@ test("切换深色和公交时段后保留完整站序", async () => {
   await draw(h(Theme.Provider, { value: "dark" }, h(Bus)));
   expect(root.querySelector(".station-dark")).toBeTruthy();
   expect(stops()).toEqual(schedules[schedules.length - 1].route);
+});
+
+test("公交页表前注明整理来源与晚间时段，公开信息和可复制来源齐全", async () => {
+  const schedules = BUS_SCHEDULE.filter(row => row.line === "大环线");
+  const urls = [
+    "https://www.ustl.edu.cn/news/info/1003/11450.htm",
+    "https://www.ustl.edu.cn/newxx/list.jsp?totalpage=64&PAGENUM=5&wbtreeid=1147",
+    "https://www.ustl.edu.cn/newxx/list.jsp?totalpage=57&PAGENUM=1&urltype=tree.TreeTempUrl&wbtreeid=1147",
+  ];
+  await draw(h(Theme.Provider, { value: "light" }, h(Bus)));
+  const notice = root.querySelector(".notice");
+  const firstTrip = root.querySelector(".trip");
+  expect(notice).toBeTruthy();
+  expect(notice.compareDocumentPosition(firstTrip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(notice.textContent).toContain("整理自校园站牌及公开信息，仅供参考");
+  expect(notice.textContent).toContain("以学校通知与站牌为准");
+  expect(notice.textContent).toContain("各线路所列时段仅覆盖部分运营时间，晚间安排见下方学校公开信息");
+  expect(notice.textContent).not.toContain("17:20");
+  expect(root.querySelectorAll(".trip")).toHaveLength(schedules.length);
+  const text = root.textContent;
+  expect(text).toContain("选择时段查看对应站次。");
+  expect(text.match(/以学校通知与站牌为准/g)).toHaveLength(1);
+  expect(text).not.toContain("官方发布");
+  for (const fact of [
+    "以下为学校新闻网报道和后勤与基建管理处公开回复摘要。",
+    "2025年10月10日",
+    "开通试运行",
+    "高峰期投入 5 台",
+    "保证 2 辆车不间断运转",
+    "返回场站进行电量补给",
+    "站牌上已标注高峰、平峰时段",
+    "绿茵餐厅站是东区的最后一站",
+    "大坡、急弯",
+    "暂时不途经停靠",
+    "可至绿茵餐厅站乘车",
+    "计划增设土木结构大厅站点",
+    "冬季夜间投入 2 台摆渡车",
+    "21:30-21:40",
+    "需按回复日期和主题翻页查找",
+  ]) {
+    expect(text).toContain(fact);
+  }
+  for (const removed of ["招聘", "验收", "预计下学期"]) {
+    expect(text).not.toContain(removed);
+  }
+  const sources = root.querySelectorAll(".source");
+  expect(sources).toHaveLength(3);
+  urls.forEach((url, index) => expect(sources[index].textContent).toContain(url));
+  expect(sources[1].textContent).toContain("2026-10-08");
+  expect(sources[1].textContent).toContain("关于摆渡车通勤模式的事宜");
+  expect(sources[2].textContent).toContain("2026-11-25");
+  expect(sources[2].textContent).toContain("关于校园摆渡车不停靠创新楼的事宜");
+  expect(text).toContain("不直达具体信件");
+  await click(sources[0]);
+  expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: urls[0] });
+  await click(sources[2]);
+  expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: urls[2] });
+  await act(async () => {});
+  expect(Toast.info).toHaveBeenCalledWith("链接已复制，请在浏览器打开");
+  Taro.setClipboardData.mockRejectedValueOnce(Error());
+  await click(sources[1]);
+  await act(async () => {});
+  expect(Toast.info).toHaveBeenLastCalledWith("复制失败，请重试");
+});
+
+test("公交页时段提示按线路通用，最晚时间不同的线路都不写死 17:20", async () => {
+  for (const [line, lastEnd] of [
+    ["东环线", "13:40"],
+    ["大环线", "16:35"],
+    ["西环线", "17:20"],
+  ]) {
+    mockLine = line;
+    await draw(h(Theme.Provider, { value: "light" }, h(Bus)));
+    const notice = root.querySelector(".notice");
+    const rows = BUS_SCHEDULE.filter(row => row.line === line);
+    expect(notice.textContent).toContain("各线路所列时段仅覆盖部分运营时间");
+    expect(notice.textContent).not.toContain("17:20");
+    expect(root.querySelectorAll(".trip")).toHaveLength(rows.length);
+    expect(root.textContent).toContain(lastEnd);
+    if (line !== "西环线") expect(root.textContent).not.toContain("17:20");
+    expect(root.textContent.match(/以学校通知与站牌为准/g)).toHaveLength(1);
+  }
+  mockLine = "大环线";
 });
 
 test("收藏和同步重试不触发外层复制，只有成功复制后才记录历史", async () => {
