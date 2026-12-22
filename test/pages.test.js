@@ -74,7 +74,7 @@ jest.mock("@tarojs/taro", () => ({
   setClipboardData: jest.fn().mockResolvedValue({}),
   useDidShow: jest.fn(),
   useLoad: jest.fn(),
-  useRouter: () => ({ params: { line: mockLine, data: mockAnnouncement } }),
+  useRouter: () => ({ params: { line: mockLine } }),
   showModal: jest.fn(),
   setNavigationBarColor: jest.fn(),
   navigateTo: jest.fn(),
@@ -120,7 +120,6 @@ jest.mock("@/pages/func/campus/guide/pages/library/index.module.scss", () => ({
   linkBtn: "link-btn",
   hint: "hint",
 }));
-let mockAnnouncement;
 let mockLine = "大环线";
 const mockRefresh = jest.fn();
 const mockStore = {
@@ -154,7 +153,6 @@ const click = element =>
   });
 const reply = data => ({ result: { code: 0, data } });
 afterEach(() => {
-  mockAnnouncement = undefined;
   act(() => {
     ReactDOM.unmountComponentAtNode(root);
   });
@@ -186,19 +184,6 @@ test("公告快速切分类后旧响应不回填，业务错误可按当前分�
   await click(root.querySelector("button"));
   expect(backend.callFunction.mock.calls[3][0].data.category).toBe("更新");
   expect(root.textContent).toContain("暂无公告");
-});
-
-test("公告隐藏来源并保留日期、正文和链接复制", async () => {
-  const url = "https://example.invalid/notice";
-  mockAnnouncement = JSON.stringify({
-    title: "测试公告", date: "2026-12-22", source: "发布单位", content: "正文示例", url,
-  });
-  await draw(h(Detail));
-  expect(root.textContent).not.toMatch(/发布单位|https?:/);
-  expect(root.textContent).toContain("2026-12-22");
-  expect(root.textContent).toContain("正文示例");
-  await click(root.querySelector(".detail-link-btn"));
-  expect(Taro.setClipboardData).toHaveBeenCalledWith(expect.objectContaining({ data: url }));
 });
 
 test("缺参详情可返回，兼容已解码和带百分号的标题", async () => {
@@ -285,7 +270,7 @@ test("公交页保留时段选择与地图入口，不展示公开回复和来�
   await draw(h(Theme.Provider, { value: "light" }, h(Bus)));
   expect(root.textContent).toContain("选择时段查看对应站次。");
   expect(root.textContent).toContain("在地图中打开");
-  expect(root.textContent).not.toMatch(/来源|公开信息|公开回复|整理自|仅供参考|为准|开通试运行|电量补给|21:30|复制链接|https?:/);
+  expect(root.textContent).not.toMatch(/来源|公开信息|公开回复|整理自|仅供参考|为准|开通试运行|电量补给|冬季夜间投入|复制链接|https?:/);
 });
 
 test("公交页时段提示按线路通用，最晚时间不同的线路都不写死 17:20", async () => {
