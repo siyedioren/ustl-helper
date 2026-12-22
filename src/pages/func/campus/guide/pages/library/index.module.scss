@@ -1,29 +1,10 @@
 @import '../../../../../../styles/variable.scss';
 
-.notice {
-  background: var(--color-fill-1);
-  border: 1px solid var(--color-border-2);
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 12px;
-  color: var(--color-text-2);
-  line-height: 1.6;
-  margin-bottom: 8px;
-  word-break: break-word;
-}
-
 .note {
   font-size: 12px;
   color: var(--color-text-3);
   line-height: 1.6;
   margin-top: 6px;
-}
-
-.footnote {
-  font-size: 12px;
-  color: var(--color-text-3);
-  line-height: 1.6;
-  margin-top: 8px;
 }
 
 .floorRow {
@@ -175,13 +156,6 @@
   line-height: 1.6;
 }
 
-.linkHint {
-  font-size: 12px;
-  color: var(--color-text-3);
-  line-height: 1.6;
-  margin-bottom: 8px;
-}
-
 .linkBtn {
   display: block;
   width: 100%;
@@ -193,12 +167,4 @@
   font-size: 14px;
   color: #fff;
   background: #116957;
-}
-
-.linkUrl {
-  font-size: 11px;
-  color: var(--color-text-3);
-  line-height: 1.5;
-  word-break: break-all;
-  margin-bottom: 4px;
 }

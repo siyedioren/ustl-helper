@@ -101,7 +101,6 @@ jest.mock("@/pages/func/campus/guide/pages/bus/index.module.scss", () => ({
   routeStop: "stop",
   scheduleItem: "trip",
   notice: "notice",
-  sourceItem: "source",
 }));
 jest.mock("@/pages/func/campus/guide/index.scss", () => ({}));
 jest.mock("@/pages/func/campus/guide/index.module.scss", () => ({
@@ -267,67 +266,11 @@ test("切换深色和公交时段后保留完整站序", async () => {
   expect(stops()).toEqual(schedules[schedules.length - 1].route);
 });
 
-test("公交页表前注明整理来源与晚间时段，公开信息和可复制来源齐全", async () => {
-  const schedules = BUS_SCHEDULE.filter(row => row.line === "大环线");
-  const urls = [
-    "https://www.ustl.edu.cn/news/info/1003/11450.htm",
-    "https://www.ustl.edu.cn/newxx/list.jsp?totalpage=64&PAGENUM=5&wbtreeid=1147",
-    "https://www.ustl.edu.cn/newxx/list.jsp?totalpage=57&PAGENUM=1&urltype=tree.TreeTempUrl&wbtreeid=1147",
-  ];
+test("公交页保留时段选择与地图入口，不展示公开回复和来源链接", async () => {
   await draw(h(Theme.Provider, { value: "light" }, h(Bus)));
-  const notice = root.querySelector(".notice");
-  const firstTrip = root.querySelector(".trip");
-  expect(notice).toBeTruthy();
-  expect(notice.compareDocumentPosition(firstTrip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(notice.textContent).toContain("整理自校园站牌及公开信息，仅供参考");
-  expect(notice.textContent).toContain("以学校通知与站牌为准");
-  expect(notice.textContent).toContain("各线路所列时段仅覆盖部分运营时间，晚间安排见下方学校公开信息");
-  expect(notice.textContent).not.toContain("17:20");
-  expect(root.querySelectorAll(".trip")).toHaveLength(schedules.length);
-  const text = root.textContent;
-  expect(text).toContain("选择时段查看对应站次。");
-  expect(text.match(/以学校通知与站牌为准/g)).toHaveLength(1);
-  expect(text).not.toContain("官方发布");
-  for (const fact of [
-    "以下为学校新闻网报道和后勤与基建管理处公开回复摘要。",
-    "2025年10月10日",
-    "开通试运行",
-    "高峰期投入 5 台",
-    "保证 2 辆车不间断运转",
-    "返回场站进行电量补给",
-    "站牌上已标注高峰、平峰时段",
-    "绿茵餐厅站是东区的最后一站",
-    "大坡、急弯",
-    "暂时不途经停靠",
-    "可至绿茵餐厅站乘车",
-    "计划增设土木结构大厅站点",
-    "冬季夜间投入 2 台摆渡车",
-    "21:30-21:40",
-    "需按回复日期和主题翻页查找",
-  ]) {
-    expect(text).toContain(fact);
-  }
-  for (const removed of ["招聘", "验收", "预计下学期"]) {
-    expect(text).not.toContain(removed);
-  }
-  const sources = root.querySelectorAll(".source");
-  expect(sources).toHaveLength(3);
-  urls.forEach((url, index) => expect(sources[index].textContent).toContain(url));
-  expect(sources[1].textContent).toContain("2026-10-08");
-  expect(sources[1].textContent).toContain("关于摆渡车通勤模式的事宜");
-  expect(sources[2].textContent).toContain("2026-11-25");
-  expect(sources[2].textContent).toContain("关于校园摆渡车不停靠创新楼的事宜");
-  expect(text).toContain("不直达具体信件");
-  await click(sources[0]);
-  expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: urls[0] });
-  await click(sources[2]);
-  expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: urls[2] });
-  await act(async () => {});
-  expect(Toast.info).toHaveBeenCalledWith("链接已复制，请在浏览器打开");
-  Taro.setClipboardData.mockRejectedValueOnce(Error());
-  await click(sources[1]);
-  await act(async () => {});
-  expect(Toast.info).toHaveBeenLastCalledWith("复制失败，请重试");
+  expect(root.textContent).toContain("选择时段查看对应站次。");
+  expect(root.textContent).toContain("在地图中打开");
+  expect(root.textContent).not.toMatch(/来源|公开信息|公开回复|整理自|仅供参考|为准|开通试运行|电量补给|21:30|复制链接|https?:/);
 });
 
 test("公交页时段提示按线路通用，最晚时间不同的线路都不写死 17:20", async () => {
@@ -345,7 +288,6 @@ test("公交页时段提示按线路通用，最晚时间不同的线路都不�
     expect(root.querySelectorAll(".trip")).toHaveLength(rows.length);
     expect(root.textContent).toContain(lastEnd);
     if (line !== "西环线") expect(root.textContent).not.toContain("17:20");
-    expect(root.textContent.match(/以学校通知与站牌为准/g)).toHaveLength(1);
   }
   mockLine = "大环线";
 });
@@ -544,15 +486,12 @@ test("校园导览页校园公交旁有图书馆找书入口，点击跳转新�
   );
 });
 
-test("图书馆找书页展示楼层东｜西分区、来源口径与深色主题", async () => {
+test("图书馆找书页展示楼层东｜西分区、隐藏来源并支持深色主题", async () => {
   await draw(h(Theme.Provider, { value: "light" }, h(Library)));
   expect(root.querySelector(".station-dark")).toBeNull();
   const text = root.textContent;
-  expect(text).toContain(
-    "楼层分区整理自辽宁科技大学图书馆官网「馆藏分布」（2026-12-22 核实），仅供参考；以图书馆现场与官网为准。"
-  );
-  expect(text).toContain("分类号以馆藏检索结果为准，优先看具体复本馆藏地。");
-  expect(text).toContain("1F 东侧「复印装订室」为补充信息，官网「馆藏分布」表未列");
+  expect(text).not.toMatch(/来源|官网|官方|核实|仅供参考|为准|补充信息|2026-12-22|https?:/);
+  expect(text.match(/具体复本的馆藏地/g)).toHaveLength(1);
   expect(text).not.toContain("合作");
   for (const floor of LIBRARY_FLOORS) {
     expect(text).toContain(floor.floor);
@@ -567,8 +506,8 @@ test("图书馆找书页展示楼层东｜西分区、来源口径与深色主�
     "特藏阅览室",
     "传统文化空间",
     "信息共享空间Ⅰ",
-    "去图书馆查这本书",
-    "看官方楼层导视图",
+    "复制查书链接",
+    "复制楼层导视链接",
   ]) {
     expect(text).toContain(fact);
   }
@@ -623,28 +562,28 @@ test("分类速查结果紧跟输入框并位于点选列表之前，可点选�
     const unknown = root.querySelector(".result-unknown");
     expect(unknown).toBeTruthy();
     expect(unknown.textContent).toContain(`未匹配到「${invalid}」`);
-    expect(unknown.textContent).toContain("分类号以馆藏检索结果为准");
+    expect(unknown.textContent).toContain("请核对索书号前缀");
     expect(unknown.textContent).not.toMatch(/[2345]F|借阅[IV]+区/);
   }
 });
 
-test("图书馆页面按钮复制官网链接，成功与失败均有提示", async () => {
+test("图书馆页面按钮复制查书与楼层导视链接，成功与失败均有提示", async () => {
   expect(LIBRARY_SEARCH_URL).toBe(
     "https://libw.ustl.edu.cn/sms/opac/search/showSearch.action?xc=6"
   );
   expect(LIBRARY_FLOOR_URL).toBe("https://lib.ustl.edu.cn/bggk/gzbj.htm");
   await draw(h(Theme.Provider, { value: "light" }, h(Library)));
   const button = label => Array.from(root.querySelectorAll("button")).find(b => b.textContent === label);
-  await click(button("去图书馆查这本书"));
+  await click(button("复制查书链接"));
   expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: LIBRARY_SEARCH_URL });
   await act(async () => {});
   expect(Toast.info).toHaveBeenLastCalledWith("链接已复制，请在浏览器打开");
-  await click(button("看官方楼层导视图"));
+  await click(button("复制楼层导视链接"));
   expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: LIBRARY_FLOOR_URL });
   await act(async () => {});
   expect(Toast.info).toHaveBeenLastCalledWith("链接已复制，请在浏览器打开");
   Taro.setClipboardData.mockRejectedValueOnce(Error());
-  await click(button("去图书馆查这本书"));
+  await click(button("复制查书链接"));
   await act(async () => {});
   expect(Toast.info).toHaveBeenLastCalledWith("复制失败，请重试");
 });

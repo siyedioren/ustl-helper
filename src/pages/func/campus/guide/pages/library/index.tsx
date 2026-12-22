@@ -16,14 +16,6 @@ import {
 } from "./constant";
 import styles from "./index.module.scss";
 
-/** 楼层与分区整理来源说明 */
-export const LIBRARY_SOURCE_NOTICE =
-  "楼层分区整理自辽宁科技大学图书馆官网「馆藏分布」（2026-12-22 核实），仅供参考；以图书馆现场与官网为准。";
-
-/** 分类号口径提示 */
-export const LIBRARY_CLASS_NOTICE =
-  "分类号以馆藏检索结果为准，优先看具体复本馆藏地。";
-
 function LibraryPage() {
   const [query, setQuery] = useState("");
   const [checked, setChecked] = useState("");
@@ -53,14 +45,6 @@ function LibraryPage() {
 
   return (
     <React.Fragment>
-      <Layout title="图书馆找书" topSpace>
-        <View className={styles.notice}>{LIBRARY_SOURCE_NOTICE}</View>
-        <View className={styles.note}>{LIBRARY_CLASS_NOTICE}</View>
-        <View className={styles.note}>
-          仅整理公开楼层分区并提供图书馆官网链接，不代表图书馆官方。
-        </View>
-      </Layout>
-
       <Layout title="楼层分布" topSpace>
         {LIBRARY_FLOORS.map(item => (
           <View key={item.floor} className={styles.floorRow}>
@@ -81,9 +65,6 @@ function LibraryPage() {
             </View>
           </View>
         ))}
-        <View className={styles.footnote}>
-          注：1F 东侧「复印装订室」为补充信息，官网「馆藏分布」表未列。
-        </View>
       </Layout>
 
       <Layout title="分类速查" topSpace>
@@ -102,7 +83,7 @@ function LibraryPage() {
         </View>
         {!checked ? (
           <View className={styles.hint}>
-            输入索书号或前缀（如 I247.5、TP311、U44），或点选下方分类查看楼层、方向与区名。
+            输入索书号，或点选下方分类查看楼层、方向与区名。
           </View>
         ) : matched ? (
           <View className={styles.result}>
@@ -113,7 +94,7 @@ function LibraryPage() {
           </View>
         ) : (
           <View className={cs(styles.result, styles.resultUnknown)}>
-            未匹配到「{checked}」对应的楼层分区，请核对索书号前缀；{LIBRARY_CLASS_NOTICE}
+            未匹配到「{checked}」对应的楼层分区，请核对索书号前缀。
           </View>
         )}
         <View className={styles.options}>
@@ -128,21 +109,16 @@ function LibraryPage() {
             </View>
           ))}
         </View>
-        <View className={styles.note}>{LIBRARY_CLASS_NOTICE}</View>
+        <View className={styles.note}>找到目标书后，请查看具体复本的馆藏地。</View>
       </Layout>
 
       <Layout title="图书馆查询与导视" topSpace>
-        <View className={styles.linkHint}>
-          小程序内不直接跳转外部网页，点击按钮复制链接后在浏览器打开。
-        </View>
         <Button className={styles.linkBtn} type="primary" onClick={() => onCopyLink(LIBRARY_SEARCH_URL)}>
-          去图书馆查这本书
+          复制查书链接
         </Button>
         <Button className={styles.linkBtn} onClick={() => onCopyLink(LIBRARY_FLOOR_URL)}>
-          看官方楼层导视图
+          复制楼层导视链接
         </Button>
-        <View className={styles.linkUrl}>{LIBRARY_SEARCH_URL}</View>
-        <View className={styles.linkUrl}>{LIBRARY_FLOOR_URL}</View>
       </Layout>
     </React.Fragment>
   );
