@@ -13,9 +13,10 @@ import { usePhotos } from "@/pages/plus/info/gallery/photos";
 import History from "@/pages/user/history";
 import Gpa from "@/pages/plus/tools/gpa";
 import Bus from "@/pages/func/campus/guide/pages/bus";
+import Home from "@/pages/index/index";
 import Guide from "@/pages/func/campus/guide";
 import Library from "@/pages/func/campus/guide/pages/library";
-import { BUS_SCHEDULE } from "@/pages/func/campus/guide/constant";
+import { BUS_LINES, BUS_SCHEDULE } from "@/pages/func/campus/guide/constant";
 import {
   LIBRARY_FLOORS,
   LIBRARY_FLOOR_URL,
@@ -27,6 +28,9 @@ import { Toast } from "@/utils/toast";
 import fs from "fs";
 import path from "path";
 
+jest.mock("@/pages/index/index/index.scss", () => ({}));
+jest.mock("@/components/weather", () => ({ Weather: () => null }));
+jest.mock("@/components/icon", () => ({ Icon: ({ type }) => require("react").createElement("i", { "data-icon": type }) }));
 jest.mock("@/app.scss", () => ({}));
 jest.mock("@/styles/global.scss", () => ({}));
 jest.mock("@/utils/app", () => ({}));
@@ -38,7 +42,14 @@ jest.mock("@tarojs/components", () => ({
   Text: "span",
   Button: "button",
   ScrollView: ({ children }) => require("react").createElement("div", null, children),
-  Picker: ({ children }) => require("react").createElement("div", null, children),
+  Swiper: () => null,
+  SwiperItem: "div",
+  Picker: ({ children, className, range, onChange }) => {
+    const create = require("react").createElement;
+    return create("div", { className }, children,
+      create("select", { onChange: e => onChange({ detail: { value: e.target.value } }) },
+        range.map((line, index) => create("option", { key: line, value: index }, line))));
+  },
   MovableArea: ({ children }) => require("react").createElement("div", null, children),
   MovableView: ({ children }) => require("react").createElement("div", null, children),
   Image: () => null,
@@ -73,6 +84,7 @@ jest.mock("@/utils/backend", () => ({ backend: { callFunction: jest.fn() } }));
 jest.mock("@/utils/toast", () => ({ Toast: { info: jest.fn() } }));
 jest.mock("@/hooks/campus", () => ({
   useCampus: () => ({
+    terms: [],
     buildings: [],
     byKey: new Map(),
     offline: true,
@@ -480,6 +492,38 @@ test.each([
   expect(lookupLibraryClassification(input)).toBeNull();
 });
 
+function checkBusPicker(container) {
+  const picker = container.querySelector("select");
+  expect(Array.from(picker.options, option => option.textContent)).toEqual(BUS_LINES);
+  BUS_LINES.forEach((line, index) => {
+    Simulate.change(picker, { target: { value: String(index) } });
+    expect(Taro.navigateTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: PATH.GUIDE_BUS + "?line=" + encodeURIComponent(line) })
+    );
+  });
+}
+
+test.each(["light", "dark"])("首页保留八项工具并在下方提供找书和公交入口（%s）", async theme => {
+  await draw(h(Theme.Provider, { value: theme }, h(Home)));
+  expect(root.querySelector(".station-page").classList.contains("station-dark")).toBe(theme === "dark");
+  const grid = root.querySelector(".station-grid");
+  expect(Array.from(grid.querySelectorAll(".station-tool"), tool => [
+    tool.textContent, tool.querySelector(".station-icon i").dataset.icon,
+  ])).toEqual([
+    ["校园导览", "nav"], ["电话簿", "phone"], ["查校历", "calendar"], ["网址导航", "link"],
+    ["周边生活", "location"], ["我的收藏", "heart"], ["算绩点", "calc"], ["倒计时", "timer"],
+  ]);
+  const shortcuts = grid.lastElementChild;
+  expect(shortcuts.className).toBe("station-shortcuts");
+  const library = shortcuts.querySelector('[role="button"]');
+  expect(library.textContent).toContain("图书馆找书");
+  await click(library);
+  expect(Taro.navigateTo).toHaveBeenCalledWith(expect.objectContaining({ url: PATH.GUIDE_LIBRARY }));
+  const bus = shortcuts.querySelector(".station-bus");
+  expect(bus.textContent).toContain("校园公交 ▾");
+  checkBusPicker(bus);
+});
+
 test("校园导览页校园公交旁有图书馆找书入口，点击跳转新页面且已注册", async () => {
   const appConfig = fs.readFileSync(path.join(__dirname, "..", "src", "app.config.ts"), "utf8");
   expect(appConfig).toContain('"pages/func/campus/guide/pages/library/index"');
@@ -491,6 +535,7 @@ test("校园导览页校园公交旁有图书馆找书入口，点击跳转新�
   expect(libraryLink.textContent).toBe("图书馆找书");
   const links = root.querySelector(".search-links");
   expect(links).toBeTruthy();
+  checkBusPicker(links);
   expect(links.contains(busLink)).toBe(true);
   expect(links.contains(libraryLink)).toBe(true);
   await click(libraryLink);

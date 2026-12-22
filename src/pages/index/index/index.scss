@@ -24,6 +24,13 @@
 .station-bold { font-weight: 600; color: var(--color-text-1); font-size: 16px; margin-bottom: 3px; }
 .station-grid { display: flex; flex-wrap: wrap; padding: 6px 0; }
 .station-tool { width: 25%; text-align: center; padding: 10px 0; font-size: 13px; }
+.station-shortcuts {
+  display: flex; width: 100%; margin: 4px 12px 0; border-top: 1px solid var(--color-border-2);
+  color: var(--station-link); font-size: 14px;
+}
+.station-shortcut { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+.station-library, .station-bus { width: 50%; }
+.station-bus { box-sizing: border-box; border-left: 1px solid var(--color-border-2); }
 .station-news text { color: var(--station-link); font-weight: 600; margin-right: 12px; }
 .station-news view { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .station-foot { text-align: center; color: var(--station-link); padding: 19px 0; font-size: 13px; }

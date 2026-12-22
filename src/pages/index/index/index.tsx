@@ -1,7 +1,7 @@
 import { withTheme } from "@/components/theme";
 import { backend } from "@/utils/backend";
 import "./index.scss";
-import { Image, Swiper, SwiperItem, Text, View } from "@tarojs/components";
+import { Image, Picker, Swiper, SwiperItem, Text, View } from "@tarojs/components";
 import { useDidShow, useLoad } from "@tarojs/taro";
 import { useState } from "react";
 import { Icon } from "@/components/icon";
@@ -10,6 +10,7 @@ import { PATH } from "@/config/page";
 import { Nav } from "@/utils/nav";
 import { type BannerItem } from "@/utils/cloud";
 import { report, useCampus } from "@/hooks/campus";
+import { BUS_LINES } from "../../func/campus/guide/constant";
 import { currentTerm, termWeek } from "../../func/campus/calendar/dates";
 
 const tools = [
@@ -81,6 +82,18 @@ function Index() {
             <Text>{label}</Text>
           </View>
         ))}
+        <View className="station-shortcuts">
+          <View className="station-shortcut station-library" role="button" onClick={() => Nav.to(PATH.GUIDE_LIBRARY)}>
+            图书馆找书 ›
+          </View>
+          <Picker
+            className="station-bus"
+            range={BUS_LINES}
+            onChange={e => Nav.to(PATH.GUIDE_BUS + "?line=" + encodeURIComponent(BUS_LINES[Number(e.detail.value)]))}
+          >
+            <View className="station-shortcut">校园公交 ▾</View>
+          </Picker>
+        </View>
       </View>
       <View className="station-news" onClick={() => Nav.to(post?.url?.startsWith("/pages/") ? post.url : post
         ? "/pages/plus/info/announcements/pages/detail/index?data=" + encodeURIComponent(JSON.stringify(post))
