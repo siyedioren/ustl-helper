@@ -100,21 +100,9 @@ function LibraryPage() {
             查询
           </Button>
         </View>
-        <View className={styles.options}>
-          {LIBRARY_CLASSIFICATION_OPTIONS.map(code => (
-            <View
-              key={code}
-              role="button"
-              className={cs(styles.option, query.replace(/\s+/g, "").toUpperCase() === code && styles.optionActive)}
-              onClick={() => onSelect(code)}
-            >
-              {code}
-            </View>
-          ))}
-        </View>
         {!checked ? (
           <View className={styles.hint}>
-            输入索书号或前缀，或点选上方分类查看楼层、方向与区名。
+            输入索书号或前缀（如 I247.5、TP311、U44），或点选下方分类查看楼层、方向与区名。
           </View>
         ) : matched ? (
           <View className={styles.result}>
@@ -128,6 +116,18 @@ function LibraryPage() {
             未匹配到「{checked}」对应的楼层分区，请核对索书号前缀；{LIBRARY_CLASS_NOTICE}
           </View>
         )}
+        <View className={styles.options}>
+          {LIBRARY_CLASSIFICATION_OPTIONS.map(code => (
+            <View
+              key={code}
+              role="button"
+              className={cs(styles.option, query.replace(/\s+/g, "").toUpperCase() === code && styles.optionActive)}
+              onClick={() => onSelect(code)}
+            >
+              {code}
+            </View>
+          ))}
+        </View>
         <View className={styles.note}>{LIBRARY_CLASS_NOTICE}</View>
       </Layout>
 

@@ -7,8 +7,9 @@
 }
 .guide > view, .tabBar { flex-shrink: 0; }
 .sync { padding: 12px; color: var(--station-link); }
-.busLink { padding: 11px 0 11px 10px; color: var(--station-link, #116957); flex-shrink: 0; white-space: nowrap; }
-.libraryLink { padding: 11px 0 11px 10px; color: var(--station-link, #116957); flex-shrink: 0; white-space: nowrap; }
+.searchLinks { display: flex; align-items: center; flex-shrink: 0; }
+.busLink { padding: 11px 0 11px 8px; color: var(--station-link, #116957); flex-shrink: 0; font-size: 13px; white-space: nowrap; }
+.libraryLink { padding: 11px 0 11px 8px; color: var(--station-link, #116957); flex-shrink: 0; font-size: 13px; white-space: nowrap; }
 /* 搜索框 */
 .searchBox {
   @include flex-align-center;
@@ -26,7 +27,7 @@
   box-sizing: border-box;
   color: var(--color-text-1);
   flex: 1;
-  min-width: 0;
+  min-width: 72px;
   font-size: 14px;
   height: 32px;
   padding: 0 28px 0 12px;
@@ -36,6 +37,7 @@
   @include flex-center;
 
   color: var(--color-text-3);
+  flex-shrink: 0;
   font-size: 18px;
   height: 32px;
   margin-left: -26px;

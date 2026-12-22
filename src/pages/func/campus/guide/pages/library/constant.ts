@@ -62,45 +62,65 @@ const AREA_SCIENCE_EAST = "自然科学(U、V、X、Z类)借阅II区";
 const AREA_INDUSTRY_WEST = "工业技术(T—TN类)借阅I区";
 const AREA_INDUSTRY_EAST = "工业技术(TP—TV类)借阅II区";
 
+/** 索书号分类段之后允许的后缀字符：数字、字母（如 TP312JA）与常见分隔符 */
+const ALLOWED_SUFFIX = /^[0-9A-Z.\-/:()+,\[\]=]+$/;
+
 /**
  * 按索书号/前缀匹配楼层与分区。
- * 容错空格和大小写；未知或不在楼层表内的分类返回 null，不猜测楼层。
+ * 容错空格和大小写，支持完整索书号及合法后缀（如 I247.5/130144/:1、TP311.5、TP312JA）；
+ * 校验起始分类段，拒绝英文单词、无效多字母前缀和乱码，未知或不在楼层表内的分类返回 null，不猜测楼层。
  */
 export function lookupLibraryClassification(input: string): LibraryClassification | null {
   const normalized = String(input || "").replace(/\s+/g, "").toUpperCase();
   if (!normalized) return null;
   const base = normalized[0];
   if (!/[A-Z]/.test(base)) return null;
-  const second = normalized[1] && /[A-Z]/.test(normalized[1]) ? normalized[1] : "";
+
+  let code = base;
+  let rest = normalized.slice(1);
 
   if (base === "T") {
-    if (second && second >= "B" && second <= "N") {
-      return { code: "T" + second, floor: "3F", side: "西", area: AREA_INDUSTRY_WEST };
+    const second = rest[0];
+    if (second && /[A-Z]/.test(second)) {
+      if (second >= "B" && second <= "N") {
+        code = "T" + second;
+        rest = rest.slice(1);
+      } else if (second >= "P" && second <= "V") {
+        code = "T" + second;
+        rest = rest.slice(1);
+      } else {
+        return null;
+      }
     }
-    if (second && second >= "P" && second <= "V") {
-      return { code: "T" + second, floor: "3F", side: "东", area: AREA_INDUSTRY_EAST };
-    }
-    if (second) return null;
-    return { code: "T", floor: "3F", side: "西", area: AREA_INDUSTRY_WEST };
+  }
+
+  // 分类段后不能紧跟字母，避免把 Python、ISBN、TPabc 等当成分类号
+  if (rest && /^[A-Z]/.test(rest)) return null;
+  // 非空前缀须为合法后缀且包含数字，避免把随机符号或纯符号当索书号
+  if (rest && (!ALLOWED_SUFFIX.test(rest) || !/[0-9]/.test(rest))) return null;
+
+  if (base === "T") {
+    const area = code === "T" || (code[1] >= "B" && code[1] <= "N") ? AREA_INDUSTRY_WEST : AREA_INDUSTRY_EAST;
+    return { code, floor: "3F", side: area === AREA_INDUSTRY_EAST ? "东" : "西", area };
   }
 
   if (["A", "B", "D", "E", "F", "G"].includes(base)) {
-    return { code: base, floor: "4F", side: "西", area: AREA_SOCIAL_WEST };
+    return { code, floor: "4F", side: "西", area: AREA_SOCIAL_WEST };
   }
   if (["H", "I", "J"].includes(base)) {
-    return { code: base, floor: "4F", side: "东", area: AREA_SOCIAL_EAST };
+    return { code, floor: "4F", side: "东", area: AREA_SOCIAL_EAST };
   }
   if (base === "C") {
-    return { code: base, floor: "5F", side: "东", area: AREA_SOCIAL_C };
+    return { code, floor: "5F", side: "东", area: AREA_SOCIAL_C };
   }
   if (base === "K") {
-    return { code: base, floor: "5F", side: "西", area: AREA_SOCIAL_K };
+    return { code, floor: "5F", side: "西", area: AREA_SOCIAL_K };
   }
   if (["N", "O", "P", "Q", "R", "S"].includes(base)) {
-    return { code: base, floor: "2F", side: "西", area: AREA_SCIENCE_WEST };
+    return { code, floor: "2F", side: "西", area: AREA_SCIENCE_WEST };
   }
   if (["U", "V", "X", "Z"].includes(base)) {
-    return { code: base, floor: "2F", side: "东", area: AREA_SCIENCE_EAST };
+    return { code, floor: "2F", side: "东", area: AREA_SCIENCE_EAST };
   }
   return null;
 }

@@ -93,10 +93,12 @@ jest.mock("@/pages/func/campus/guide/pages/bus/index.module.scss", () => ({
 }));
 jest.mock("@/pages/func/campus/guide/index.scss", () => ({}));
 jest.mock("@/pages/func/campus/guide/index.module.scss", () => ({
+  searchLinks: "search-links",
   libraryLink: "library-link",
   busLink: "bus-link",
 }));
 jest.mock("@/pages/func/campus/guide/pages/library/index.module.scss", () => ({
+  options: "options",
   option: "option",
   optionActive: "option-active",
   result: "result",
@@ -432,6 +434,14 @@ test.each([
   [" c 1 ", "C", "5F", "东", LIBRARY_AREA.socialC],
   ["K", "K", "5F", "西", LIBRARY_AREA.socialK],
   ["k825", "K", "5F", "西", LIBRARY_AREA.socialK],
+  ["I247.5/130144/:1", "I", "4F", "东", LIBRARY_AREA.socialEast],
+  ["I 247.5 / 130144 / : 1", "I", "4F", "东", LIBRARY_AREA.socialEast],
+  ["TP311.5", "TP", "3F", "东", LIBRARY_AREA.industryEast],
+  [" tp 311.5-62 ", "TP", "3F", "东", LIBRARY_AREA.industryEast],
+  ["TP312JA", "TP", "3F", "东", LIBRARY_AREA.industryEast],
+  ["O1-0", "O", "2F", "西", LIBRARY_AREA.scienceWest],
+  ["H319.9(1)", "H", "4F", "东", LIBRARY_AREA.socialEast],
+  ["TB 12-1", "TB", "3F", "西", LIBRARY_AREA.industryWest],
 ])("图书馆分类速查映射 %s -> %s %s%s", (input, code, floor, side, area) => {
   expect(lookupLibraryClassification(input)).toEqual({ code, floor, side, area });
 });
@@ -450,6 +460,22 @@ test.each([
   "TZ",
   "T A",
   "甲",
+  "Python",
+  "python 3",
+  "ISBN",
+  "ISBN978",
+  "TPabc",
+  "tpAbc",
+  "ABC",
+  "TEACH",
+  "I am",
+  "C++",
+  "I@#$",
+  "TP311??",
+  "中文",
+  "I/",
+  "TP-abc",
+  "T-",
 ])("图书馆分类速查未知输入不误导：%j", input => {
   expect(lookupLibraryClassification(input)).toBeNull();
 });
@@ -463,6 +489,10 @@ test("校园导览页校园公交旁有图书馆找书入口，点击跳转新�
   const libraryLink = root.querySelector(".library-link");
   expect(busLink.textContent).toContain("校园公交");
   expect(libraryLink.textContent).toBe("图书馆找书");
+  const links = root.querySelector(".search-links");
+  expect(links).toBeTruthy();
+  expect(links.contains(busLink)).toBe(true);
+  expect(links.contains(libraryLink)).toBe(true);
   await click(libraryLink);
   expect(Taro.navigateTo).toHaveBeenCalledWith(
     expect.objectContaining({ url: PATH.GUIDE_LIBRARY })
@@ -501,12 +531,18 @@ test("图书馆找书页展示楼层东｜西分区、来源口径与深色主�
   expect(root.querySelector(".station-dark")).toBeTruthy();
 });
 
-test("分类速查可点选与输入，未知前缀不显示楼层", async () => {
+test("分类速查结果紧跟输入框并位于点选列表之前，可点选与输入，未知前缀不显示楼层", async () => {
   await draw(h(Theme.Provider, { value: "light" }, h(Library)));
   const option = code =>
     Array.from(root.querySelectorAll(".option")).find(node => node.textContent === code);
   const resultText = () => root.querySelector(".result").textContent;
+  expect(root.textContent).toContain("或点选下方分类查看楼层、方向与区名");
+  const input = root.querySelector("input");
   await click(option("TP"));
+  const resultNode = root.querySelector(".result");
+  const optionsNode = root.querySelector(".options");
+  expect(input.compareDocumentPosition(resultNode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(resultNode.compareDocumentPosition(optionsNode) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(resultText()).toContain("3F 东");
   expect(resultText()).toContain(LIBRARY_AREA.industryEast);
   await click(option("T"));
@@ -522,20 +558,29 @@ test("分类速查可点选与输入，未知前缀不显示楼层", async () =>
   expect(resultText()).toContain("5F 西");
   expect(resultText()).toContain(LIBRARY_AREA.socialK);
 
-  const input = root.querySelector("input");
   await act(async () => {
     Simulate.change(input, { target: { value: " tp 311.5 " } });
   });
   expect(resultText()).toContain("3F 东");
   expect(resultText()).toContain(LIBRARY_AREA.industryEast);
   await act(async () => {
-    Simulate.change(input, { target: { value: "M 123" } });
+    Simulate.change(input, { target: { value: "I247.5/130144/:1" } });
   });
-  const unknown = root.querySelector(".result-unknown");
-  expect(unknown).toBeTruthy();
-  expect(unknown.textContent).toContain("未匹配到「M 123」");
-  expect(unknown.textContent).toContain("分类号以馆藏检索结果为准");
-  expect(unknown.textContent).not.toMatch(/[2345]F/);
+  expect(resultText()).toContain("4F 东");
+  expect(resultText()).toContain(LIBRARY_AREA.socialEast);
+
+  for (const invalid of ["Python", "ISBN978", "TPabc", "M 123"]) {
+    await act(async () => {
+      Simulate.change(input, { target: { value: invalid } });
+    });
+    expect(root.querySelector(".result-text")).toBeNull();
+    expect(root.querySelector(".result-code")).toBeNull();
+    const unknown = root.querySelector(".result-unknown");
+    expect(unknown).toBeTruthy();
+    expect(unknown.textContent).toContain(`未匹配到「${invalid}」`);
+    expect(unknown.textContent).toContain("分类号以馆藏检索结果为准");
+    expect(unknown.textContent).not.toMatch(/[2345]F|借阅[IV]+区/);
+  }
 });
 
 test("图书馆页面按钮复制官网链接，成功与失败均有提示", async () => {
