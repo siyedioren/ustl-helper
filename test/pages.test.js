@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom";
-import { act } from "react-dom/test-utils";
+import { act, Simulate } from "react-dom/test-utils";
 import Taro from "@tarojs/taro";
 import { backend } from "@/utils/backend";
 import { AdminGate } from "@/components/request";
@@ -13,8 +13,19 @@ import { usePhotos } from "@/pages/plus/info/gallery/photos";
 import History from "@/pages/user/history";
 import Gpa from "@/pages/plus/tools/gpa";
 import Bus from "@/pages/func/campus/guide/pages/bus";
+import Guide from "@/pages/func/campus/guide";
+import Library from "@/pages/func/campus/guide/pages/library";
 import { BUS_SCHEDULE } from "@/pages/func/campus/guide/constant";
+import {
+  LIBRARY_FLOORS,
+  LIBRARY_FLOOR_URL,
+  LIBRARY_SEARCH_URL,
+  lookupLibraryClassification,
+} from "@/pages/func/campus/guide/pages/library/constant";
+import { PATH } from "@/config/page";
 import { Toast } from "@/utils/toast";
+import fs from "fs";
+import path from "path";
 
 jest.mock("@/app.scss", () => ({}));
 jest.mock("@/styles/global.scss", () => ({}));
@@ -26,21 +37,36 @@ jest.mock("@tarojs/components", () => ({
   View: "div",
   Text: "span",
   Button: "button",
-  Input: () => null,
+  ScrollView: ({ children }) => require("react").createElement("div", null, children),
+  Picker: ({ children }) => require("react").createElement("div", null, children),
+  MovableArea: ({ children }) => require("react").createElement("div", null, children),
+  MovableView: ({ children }) => require("react").createElement("div", null, children),
+  Image: () => null,
+  Input: ({ value, onInput, placeholder }) => {
+    const ReactLib = require("react");
+    return ReactLib.createElement("input", {
+      value: value ?? "",
+      placeholder,
+      onChange: e => onInput && onInput({ detail: { value: e.target.value } }),
+    });
+  },
 }));
 jest.mock("@tarojs/taro", () => ({
   useLaunch: jest.fn(),
   usePageNotFound: jest.fn(),
   setTabBarStyle: jest.fn(),
-  getSystemInfoSync: () => ({ theme: "light" }),
+  getSystemInfoSync: () => ({ theme: "light", windowWidth: 375 }),
   onThemeChange: jest.fn(),
   offThemeChange: jest.fn(),
+  onWindowResize: jest.fn(),
+  offWindowResize: jest.fn(),
   setClipboardData: jest.fn().mockResolvedValue({}),
   useDidShow: jest.fn(),
   useLoad: jest.fn(),
   useRouter: () => ({ params: { line: mockLine } }),
   showModal: jest.fn(),
   setNavigationBarColor: jest.fn(),
+  navigateTo: jest.fn(),
   redirectTo: jest.fn(),
 }));
 jest.mock("@/utils/backend", () => ({ backend: { callFunction: jest.fn() } }));
@@ -64,6 +90,22 @@ jest.mock("@/pages/func/campus/guide/pages/bus/index.module.scss", () => ({
   scheduleItem: "trip",
   notice: "notice",
   sourceItem: "source",
+}));
+jest.mock("@/pages/func/campus/guide/index.scss", () => ({}));
+jest.mock("@/pages/func/campus/guide/index.module.scss", () => ({
+  libraryLink: "library-link",
+  busLink: "bus-link",
+}));
+jest.mock("@/pages/func/campus/guide/pages/library/index.module.scss", () => ({
+  option: "option",
+  optionActive: "option-active",
+  result: "result",
+  resultUnknown: "result-unknown",
+  resultCode: "result-code",
+  resultText: "result-text",
+  floorRow: "floor-row",
+  linkBtn: "link-btn",
+  hint: "hint",
 }));
 let mockLine = "大环线";
 const mockRefresh = jest.fn();
@@ -330,4 +372,189 @@ test("自动主题响应系统事件，手动模式优先，恢复自动后读�
   mockStore.app.theme = "auto";
   await render();
   expect(dark()).toBeNull();
+});
+
+const LIBRARY_AREA = {
+  scienceWest: "自然科学(T类除外)借阅I区",
+  scienceEast: "自然科学(U、V、X、Z类)借阅II区",
+  industryWest: "工业技术(T—TN类)借阅I区",
+  industryEast: "工业技术(TP—TV类)借阅II区",
+  socialWest: "社会科学(A、B、D、E、F、G类)借阅I区",
+  socialEast: "社会科学(H、I、J类)借阅II区",
+  socialC: "社会科学(C类)借阅IV区",
+  socialK: "社会科学(K类)借阅III区",
+};
+
+test.each([
+  ["N", "N", "2F", "西", LIBRARY_AREA.scienceWest],
+  ["O 1", "O", "2F", "西", LIBRARY_AREA.scienceWest],
+  [" p 2 ", "P", "2F", "西", LIBRARY_AREA.scienceWest],
+  ["Q", "Q", "2F", "西", LIBRARY_AREA.scienceWest],
+  ["R", "R", "2F", "西", LIBRARY_AREA.scienceWest],
+  ["S", "S", "2F", "西", LIBRARY_AREA.scienceWest],
+  ["U", "U", "2F", "东", LIBRARY_AREA.scienceEast],
+  [" v 1 ", "V", "2F", "东", LIBRARY_AREA.scienceEast],
+  ["X", "X", "2F", "东", LIBRARY_AREA.scienceEast],
+  ["Z", "Z", "2F", "东", LIBRARY_AREA.scienceEast],
+  ["T", "T", "3F", "西", LIBRARY_AREA.industryWest],
+  ["T 12", "T", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TB", "TB", "3F", "西", LIBRARY_AREA.industryWest],
+  ["tc 1", "TC", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TD", "TD", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TE", "TE", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TF", "TF", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TG", "TG", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TH", "TH", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TJ", "TJ", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TK", "TK", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TL", "TL", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TM", "TM", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TN", "TN", "3F", "西", LIBRARY_AREA.industryWest],
+  ["TP", "TP", "3F", "东", LIBRARY_AREA.industryEast],
+  [" tp311.5 ", "TP", "3F", "东", LIBRARY_AREA.industryEast],
+  ["TQ", "TQ", "3F", "东", LIBRARY_AREA.industryEast],
+  ["TR", "TR", "3F", "东", LIBRARY_AREA.industryEast],
+  ["TS", "TS", "3F", "东", LIBRARY_AREA.industryEast],
+  ["TT", "TT", "3F", "东", LIBRARY_AREA.industryEast],
+  ["TU", "TU", "3F", "东", LIBRARY_AREA.industryEast],
+  ["TV", "TV", "3F", "东", LIBRARY_AREA.industryEast],
+  ["H", "H", "4F", "东", LIBRARY_AREA.socialEast],
+  [" i247.5 ", "I", "4F", "东", LIBRARY_AREA.socialEast],
+  ["J", "J", "4F", "东", LIBRARY_AREA.socialEast],
+  ["A", "A", "4F", "西", LIBRARY_AREA.socialWest],
+  ["B", "B", "4F", "西", LIBRARY_AREA.socialWest],
+  [" b 1", "B", "4F", "西", LIBRARY_AREA.socialWest],
+  ["D", "D", "4F", "西", LIBRARY_AREA.socialWest],
+  ["E", "E", "4F", "西", LIBRARY_AREA.socialWest],
+  ["F", "F", "4F", "西", LIBRARY_AREA.socialWest],
+  ["G", "G", "4F", "西", LIBRARY_AREA.socialWest],
+  ["C", "C", "5F", "东", LIBRARY_AREA.socialC],
+  [" c 1 ", "C", "5F", "东", LIBRARY_AREA.socialC],
+  ["K", "K", "5F", "西", LIBRARY_AREA.socialK],
+  ["k825", "K", "5F", "西", LIBRARY_AREA.socialK],
+])("图书馆分类速查映射 %s -> %s %s%s", (input, code, floor, side, area) => {
+  expect(lookupLibraryClassification(input)).toEqual({ code, floor, side, area });
+});
+
+test.each([
+  "",
+  "   ",
+  "123",
+  "L",
+  "M",
+  "W",
+  "Y",
+  "TA",
+  "TO",
+  "TW",
+  "TZ",
+  "T A",
+  "甲",
+])("图书馆分类速查未知输入不误导：%j", input => {
+  expect(lookupLibraryClassification(input)).toBeNull();
+});
+
+test("校园导览页校园公交旁有图书馆找书入口，点击跳转新页面且已注册", async () => {
+  const appConfig = fs.readFileSync(path.join(__dirname, "..", "src", "app.config.ts"), "utf8");
+  expect(appConfig).toContain('"pages/func/campus/guide/pages/library/index"');
+  expect(PATH.GUIDE_LIBRARY).toBe("/pages/func/campus/guide/pages/library/index");
+  await draw(h(Theme.Provider, { value: "light" }, h(Guide)));
+  const busLink = root.querySelector(".bus-link");
+  const libraryLink = root.querySelector(".library-link");
+  expect(busLink.textContent).toContain("校园公交");
+  expect(libraryLink.textContent).toBe("图书馆找书");
+  await click(libraryLink);
+  expect(Taro.navigateTo).toHaveBeenCalledWith(
+    expect.objectContaining({ url: PATH.GUIDE_LIBRARY })
+  );
+});
+
+test("图书馆找书页展示楼层东｜西分区、来源口径与深色主题", async () => {
+  await draw(h(Theme.Provider, { value: "light" }, h(Library)));
+  expect(root.querySelector(".station-dark")).toBeNull();
+  const text = root.textContent;
+  expect(text).toContain(
+    "楼层分区整理自辽宁科技大学图书馆官网「馆藏分布」（2026-12-22 核实），仅供参考；以图书馆现场与官网为准。"
+  );
+  expect(text).toContain("分类号以馆藏检索结果为准，优先看具体复本馆藏地。");
+  expect(text).toContain("1F 东侧「复印装订室」为补充信息，官网「馆藏分布」表未列");
+  expect(text).not.toContain("合作");
+  for (const floor of LIBRARY_FLOORS) {
+    expect(text).toContain(floor.floor);
+    for (const room of [...floor.east, ...floor.west]) expect(text).toContain(room);
+  }
+  for (const fact of [
+    "总服务台",
+    "教师阅览区",
+    "智慧阅读空间",
+    "新阅空间",
+    "报刊阅览区",
+    "特藏阅览室",
+    "传统文化空间",
+    "信息共享空间Ⅰ",
+    "去图书馆查这本书",
+    "看官方楼层导视图",
+  ]) {
+    expect(text).toContain(fact);
+  }
+  await draw(h(Theme.Provider, { value: "dark" }, h(Library)));
+  expect(root.querySelector(".station-dark")).toBeTruthy();
+});
+
+test("分类速查可点选与输入，未知前缀不显示楼层", async () => {
+  await draw(h(Theme.Provider, { value: "light" }, h(Library)));
+  const option = code =>
+    Array.from(root.querySelectorAll(".option")).find(node => node.textContent === code);
+  const resultText = () => root.querySelector(".result").textContent;
+  await click(option("TP"));
+  expect(resultText()).toContain("3F 东");
+  expect(resultText()).toContain(LIBRARY_AREA.industryEast);
+  await click(option("T"));
+  expect(resultText()).toContain("3F 西");
+  expect(resultText()).toContain(LIBRARY_AREA.industryWest);
+  await click(option("I"));
+  expect(resultText()).toContain("4F 东");
+  expect(resultText()).toContain(LIBRARY_AREA.socialEast);
+  await click(option("U"));
+  expect(resultText()).toContain("2F 东");
+  expect(resultText()).toContain(LIBRARY_AREA.scienceEast);
+  await click(option("K"));
+  expect(resultText()).toContain("5F 西");
+  expect(resultText()).toContain(LIBRARY_AREA.socialK);
+
+  const input = root.querySelector("input");
+  await act(async () => {
+    Simulate.change(input, { target: { value: " tp 311.5 " } });
+  });
+  expect(resultText()).toContain("3F 东");
+  expect(resultText()).toContain(LIBRARY_AREA.industryEast);
+  await act(async () => {
+    Simulate.change(input, { target: { value: "M 123" } });
+  });
+  const unknown = root.querySelector(".result-unknown");
+  expect(unknown).toBeTruthy();
+  expect(unknown.textContent).toContain("未匹配到「M 123」");
+  expect(unknown.textContent).toContain("分类号以馆藏检索结果为准");
+  expect(unknown.textContent).not.toMatch(/[2345]F/);
+});
+
+test("图书馆页面按钮复制官网链接，成功与失败均有提示", async () => {
+  expect(LIBRARY_SEARCH_URL).toBe(
+    "https://libw.ustl.edu.cn/sms/opac/search/showSearch.action?xc=6"
+  );
+  expect(LIBRARY_FLOOR_URL).toBe("https://lib.ustl.edu.cn/bggk/gzbj.htm");
+  await draw(h(Theme.Provider, { value: "light" }, h(Library)));
+  const button = label => Array.from(root.querySelectorAll("button")).find(b => b.textContent === label);
+  await click(button("去图书馆查这本书"));
+  expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: LIBRARY_SEARCH_URL });
+  await act(async () => {});
+  expect(Toast.info).toHaveBeenLastCalledWith("链接已复制，请在浏览器打开");
+  await click(button("看官方楼层导视图"));
+  expect(Taro.setClipboardData).toHaveBeenLastCalledWith({ data: LIBRARY_FLOOR_URL });
+  await act(async () => {});
+  expect(Toast.info).toHaveBeenLastCalledWith("链接已复制，请在浏览器打开");
+  Taro.setClipboardData.mockRejectedValueOnce(Error());
+  await click(button("去图书馆查这本书"));
+  await act(async () => {});
+  expect(Toast.info).toHaveBeenLastCalledWith("复制失败，请重试");
 });
