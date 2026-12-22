@@ -7,7 +7,8 @@
 }
 .guide > view, .tabBar { flex-shrink: 0; }
 .sync { padding: 12px; color: var(--station-link); }
-.busLink { padding: 11px 0 11px 10px; color: var(--station-link, #116957); }
+.busLink { padding: 11px 0 11px 10px; color: var(--station-link, #116957); flex-shrink: 0; white-space: nowrap; }
+.libraryLink { padding: 11px 0 11px 10px; color: var(--station-link, #116957); flex-shrink: 0; white-space: nowrap; }
 /* 搜索框 */
 .searchBox {
   @include flex-align-center;

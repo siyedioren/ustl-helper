@@ -11,6 +11,7 @@ export default defineAppConfig({
     "pages/func/campus/guide/index",
     "pages/func/campus/guide/pages/detail/index",
     "pages/func/campus/guide/pages/bus/index",
+    "pages/func/campus/guide/pages/library/index",
     "pages/func/campus/calendar/index",
     "pages/func/campus/freshman/index",
     "pages/func/campus/freshman/pages/detail/index",

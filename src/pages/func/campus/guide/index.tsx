@@ -92,6 +92,13 @@ function GuideIndex() {
         <Picker range={BUS_LINES} onChange={e => Nav.to(PATH.GUIDE_BUS + "?line=" + encodeURIComponent(BUS_LINES[Number(e.detail.value)]))}>
           <View className={styles.busLink}>校园公交 ▾</View>
         </Picker>
+        <View
+          className={styles.libraryLink}
+          role="button"
+          onClick={() => Nav.to(PATH.GUIDE_LIBRARY)}
+        >
+          图书馆找书
+        </View>
       </View>
 
       {/* 分类 Tab */}
