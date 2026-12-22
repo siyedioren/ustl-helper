@@ -1,5 +1,5 @@
 import { withTheme } from "@/components/theme";
-import { Button, Text, View } from "@tarojs/components";
+import { Button, View } from "@tarojs/components";
 import Taro from "@tarojs/taro";
 import { Nav } from "@/utils/nav";
 
@@ -15,12 +15,6 @@ interface AnnouncementDetail {
   content?: string;
   url: string;
 }
-
-const SOURCE_COLORS: Record<string, string> = {
-  教务处: "#116957",
-  学生处: "#356438",
-  后勤: "#954513",
-};
 
 export function parseAnnouncement(raw?: string): AnnouncementDetail | null {
   if (!raw) return null;
@@ -48,15 +42,7 @@ function AnnouncementDetail() {
     <View className="detail-page">
       <View className="detail-card">
         <View className="detail-title">{data.title}</View>
-        <View className="detail-meta">
-          <View
-            className="detail-source"
-            style={{ background: SOURCE_COLORS[data.source] || "#116957" }}
-          >
-            <Text>{data.source}</Text>
-          </View>
-          <Text className="detail-date">{data.date}</Text>
-        </View>
+        {data.date && <View className="detail-date">{data.date}</View>}
         <View className="detail-divider" />
         <View className="detail-content">{data.summary}</View>
       </View>

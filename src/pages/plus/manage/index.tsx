@@ -129,7 +129,7 @@ function CampusEditor() {
           {label}<Input value={form[field]} disabled={field === "term" && entry.key !== "新增学期"} maxlength={300}
             onInput={e => fill({...form,[field]:e.detail.value})} />
         </View>)}
-        核实来源（公开显示）
+        核实来源（必填）
         <Input maxlength={120} placeholderClass="station-placeholder" placeholder="学校公告标题、日期或实地核实记录" value={source} onInput={e => setSource(e.detail.value)} />
         <Button disabled={busy || campus.offline} onClick={() => handle("save")}>核实并发布</Button>
         {campus.byKey.has(kind + ":" + entry.key) && <Button className="secondary" disabled={busy || campus.offline} onClick={() => handle("reset")}>撤销云端更新</Button>}

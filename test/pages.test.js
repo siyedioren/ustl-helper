@@ -74,7 +74,7 @@ jest.mock("@tarojs/taro", () => ({
   setClipboardData: jest.fn().mockResolvedValue({}),
   useDidShow: jest.fn(),
   useLoad: jest.fn(),
-  useRouter: () => ({ params: { line: mockLine } }),
+  useRouter: () => ({ params: { line: mockLine, data: mockAnnouncement } }),
   showModal: jest.fn(),
   setNavigationBarColor: jest.fn(),
   navigateTo: jest.fn(),
@@ -86,7 +86,7 @@ jest.mock("@/hooks/campus", () => ({
   useCampus: () => ({
     terms: [],
     buildings: [],
-    byKey: new Map(),
+    byKey: new Map([["site:示例站点", { source: "站点核实记录" }]]),
     offline: true,
     refresh: mockRefresh,
     sites: [{ name: "学校官网", items: [{ name: "示例站点", url: "https://example.invalid" }] }],
@@ -120,6 +120,7 @@ jest.mock("@/pages/func/campus/guide/pages/library/index.module.scss", () => ({
   linkBtn: "link-btn",
   hint: "hint",
 }));
+let mockAnnouncement;
 let mockLine = "大环线";
 const mockRefresh = jest.fn();
 const mockStore = {
@@ -153,6 +154,7 @@ const click = element =>
   });
 const reply = data => ({ result: { code: 0, data } });
 afterEach(() => {
+  mockAnnouncement = undefined;
   act(() => {
     ReactDOM.unmountComponentAtNode(root);
   });
@@ -184,6 +186,19 @@ test("公告快速切分类后旧响应不回填，业务错误可按当前分�
   await click(root.querySelector("button"));
   expect(backend.callFunction.mock.calls[3][0].data.category).toBe("更新");
   expect(root.textContent).toContain("暂无公告");
+});
+
+test("公告隐藏来源并保留日期、正文和链接复制", async () => {
+  const url = "https://example.invalid/notice";
+  mockAnnouncement = JSON.stringify({
+    title: "测试公告", date: "2026-12-22", source: "发布单位", content: "正文示例", url,
+  });
+  await draw(h(Detail));
+  expect(root.textContent).not.toMatch(/发布单位|https?:/);
+  expect(root.textContent).toContain("2026-12-22");
+  expect(root.textContent).toContain("正文示例");
+  await click(root.querySelector(".detail-link-btn"));
+  expect(Taro.setClipboardData).toHaveBeenCalledWith(expect.objectContaining({ data: url }));
 });
 
 test("缺参详情可返回，兼容已解码和带百分号的标题", async () => {
@@ -294,6 +309,8 @@ test("公交页时段提示按线路通用，最晚时间不同的线路都不�
 
 test("收藏和同步重试不触发外层复制，只有成功复制后才记录历史", async () => {
   await draw(h(Websites));
+  expect(root.textContent).not.toMatch(/来源|站点核实记录/);
+  expect(root.textContent).toContain("学校官网");
   await click(root.querySelector(".station-retry"));
   expect(mockRefresh).toHaveBeenCalledTimes(1);
   await click(root.querySelector(".fav-icon"));

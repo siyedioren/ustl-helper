@@ -26,7 +26,7 @@ const fmt = (date: Date, pattern: string): string => {
 import { currentTerm, diffDays, parseDate, termWeek } from "./dates";
 
 function CalendarIndex() {
-  const { terms: TERMS, byKey, offline, refresh } = useCampus();
+  const { terms: TERMS, offline, refresh } = useCampus();
   const TODAY = fmt(new Date(), "yyyy-MM-dd");
   const current = currentTerm(parseDate(TODAY), TERMS);
   const range = ["当前学期暂无数据", ...TERMS.map(t => t.term)];
@@ -152,13 +152,12 @@ function CalendarIndex() {
         </View>
         {current < 0 && (
           <View className={styles.missing}>
-            暂无覆盖今天的校历，请以学校通知为准。可在上方选择往期学期查看。
+            暂无覆盖今天的校历。可在上方选择往期学期查看。
           </View>
         )}
       </Layout>
       <Layout>
         {offline && <Retry message="同步失败，正在显示已有校历" retry={refresh} />}
-        {byKey.get("term:" + curTerm) && loaded && <View>来源 · {byKey.get("term:" + curTerm)?.source}</View>}
         <View className="campus-report" onClick={() => report("term", loaded ? curTerm : "新增学期", loaded ? curTerm : "校历缺失")}>校历纠错或补充</View>
       </Layout>
       {loaded && data[index] && (

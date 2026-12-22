@@ -14,7 +14,7 @@ const center = { latitude: DEFAULT_LATITUDE, longitude: DEFAULT_LONGITUDE };
 const categories = ["全部", "教学楼", "宿舍", "食堂", "体育", "其他"];
 
 function Index() {
-  const { buildings, offline, refresh, byKey } = useCampus();
+  const { buildings, offline, refresh } = useCampus();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("全部");
   const [selected, select] = useState<number>();
@@ -68,7 +68,6 @@ function Index() {
       {offline && <Retry message="同步失败，正在使用已有地点数据" retry={refresh} />}
       {active && <View className="map-focus">
         <View>{active.name}</View>
-              {byKey.get("map:" + active.id)?.source && <View className="campus-source">来源 · {byKey.get("map:" + active.id)?.source}</View>}
         <View className="map-links">
           <Text onClick={() => navigate(active)}>去这里</Text>
           <Text onClick={() => Taro.navigateTo({ url: PATH.GUIDE_DETAIL + "?id=" + active.id })}>建筑详情</Text>

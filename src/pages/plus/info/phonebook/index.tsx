@@ -13,7 +13,7 @@ function PhonebookIndex() {
   const [active, setActive] = useState(0);
   const [keyword, setKeyword] = useState("");
 
-  const { phones, byKey, offline, refresh } = useCampus();
+  const { phones, offline, refresh } = useCampus();
   const categories = useMemo(() => ["全部", ...Array.from(new Set(phones.map(p => p.category)))], [phones]);
 
   const filtered = useMemo(() => {
@@ -85,7 +85,6 @@ function PhonebookIndex() {
               <Text className="phone-icon">拨打</Text>
               <Text className="phone-num-text">{item.phone}</Text>
             </View>
-            {byKey.get("phone:" + item.name)?.source && <View className="campus-source">来源 · {byKey.get("phone:" + item.name)?.source}</View>}
             <View className="phone-actions">
               <Text className="campus-report" onClick={() => Taro.setClipboardData({ data: item.phone })
                 .catch(() => Toast.info("复制失败，请重试"))}>复制号码</Text>

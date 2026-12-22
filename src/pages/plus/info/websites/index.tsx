@@ -18,7 +18,7 @@ import { WEBSITES, type WebsiteItem } from "@/config/websites";
 const CATEGORIES = ["全部", ...WEBSITES.map((c) => c.name)];
 
 function WebsitesPage() {
-  const { sites, byKey, offline, refresh } = useCampus();
+  const { sites, offline, refresh } = useCampus();
   const [activeCategory, setActiveCategory] = useState("全部");
   const favorites = useStore((state) => state.favorites.websites);
   const toggleFavorite = useStore((state) => state.toggleFavoriteWebsite);
@@ -95,7 +95,6 @@ function WebsitesPage() {
                     {isFav ? "♥" : "♡"}
                   </View>
                 </View>
-                {byKey.get("site:" + item.name)?.source && <View className="campus-source">来源 · {byKey.get("site:" + item.name)?.source}</View>}
               </View>
             );
           })}

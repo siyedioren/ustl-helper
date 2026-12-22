@@ -19,23 +19,8 @@
   word-break: break-all;
 }
 
-.detail-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.detail-source {
-  padding: 3px 10px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #fff;
-  flex-shrink: 0;
-  background: #116957;
-}
-
 .detail-date {
+  margin-bottom: 16px;
   font-size: 12px;
   color: var(--color-text-3);
 }

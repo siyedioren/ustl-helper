@@ -20,7 +20,7 @@ const CATEGORIES = ["全部", "美食餐饮", "医疗健康", "购物休闲", "�
 function LifeIndex() {
   const [active, setActive] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
-  const { life: lifeData, byKey, offline, refresh } = useCampus();
+  const { life: lifeData, offline, refresh } = useCampus();
   const favorites = useStore(state => state.favorites.life);
   const toggleFavorite = useStore(state => state.toggleFavoriteLife);
   const addHistory = useStore(state => state.addHistory);
@@ -117,7 +117,6 @@ function LifeIndex() {
 
               {isExpanded && (
                 <View className="card-detail">
-                  {byKey.get("life:" + item.name)?.source && <View className="campus-source">来源 · {byKey.get("life:" + item.name)?.source}</View>}
                   <Text className="campus-report" onClick={e => { e.stopPropagation(); report("life", item.name, item.name); }}>地址纠错</Text>
                   {item.desc && (
                     <View className="detail-row">
